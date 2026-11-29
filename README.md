@@ -145,3 +145,11 @@ python3 tests/round2.py http://localhost:8000/ /tmp/shots/
 - **Flavor Cast avatars:** Adaeze, Raven, Marisol, Valentina and Noor (`assets/avatars/*-256.webp` / `*-512.webp`, JPG copies too).
 - **Syren Harbour** (71 Water St, Woods Hole) added as the featured story start, with 17 dishes from its menu. The five Chapter 1 orders are tagged with `hero`.
 - Tests: `python3 tests/round3.py [BASE] [SHOTS] [FACE_IMAGE]` and `tests/round2.py`.
+
+## Live layer (Nov 29, 2026): challenges, seasonal events, chefs, vendor inquiries
+`js/fq-live.js` reads from Supabase (project `jyiswqofjzbnyxflfygz`) with the browser-safe publishable key. If Supabase is unreachable the game keeps working from localStorage.
+- **Main board banner:** active weekly challenge (`rpc/get_active_challenges`) with progress counted from this device's dish log (same rule as `check_challenge_progress`: distinct dishes whose first core-flavor tag is the target), plus the active seasonal event (`rpc/get_active_event`).
+- **Verified chef badge** on dishes linked via `dish_flavor_profiles.chef_id`; tap it for the chef profile. Restaurant pages list that restaurant's chefs.
+- **Chef profile** is display-only: bio, links, curated dishes, **Book on chefbookings.org** (links out to `chefs.chefbookings_url`) and **Inquire**. No booking engine in Flavor Quest.
+- **Local food vendors** card: specialties, service area, next market appearance, **Inquire**.
+- **Inquire** form calls `rpc/submit_vendor_lead`. Unclaimed or unlisted vendors go to the admin queue (`admin_new_leads`); claimed vendors can read their own leads. Vendor contact details are never readable by the public.
