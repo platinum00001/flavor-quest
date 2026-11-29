@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Flavor Quest – Business dashboard</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<style>
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;margin:0;background:#eef0f4;color:#141825}
+  main{max-width:720px;margin:0 auto;padding:20px}
+  h1{font-family:Georgia,serif;margin:0 0 4px} h2{font-family:Georgia,serif;font-size:19px;margin:0 0 6px}
+  .muted{color:#6a7f88;font-size:14px}
+  .card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 4px 14px rgba(8,59,78,.1);margin-top:14px}
+  input{padding:10px;border-radius:10px;border:2px solid #e7dcc8;font-size:15px;min-width:240px}
+  button,.btn{display:inline-block;padding:10px 16px;border-radius:10px;border:0;background:#34495f;color:#fff;font-weight:700;cursor:pointer;font-size:15px;text-decoration:none;margin:6px 6px 0 0}
+  button.ghost{background:#fff;color:#34495f;border:2px solid #34495f}
+  button[disabled]{opacity:.5;cursor:default}
+  .qr{text-align:center;margin-top:12px} .qr canvas{width:240px;height:240px;image-rendering:pixelated;border:1px solid #e3e9ef;border-radius:8px}
+  .url{font-size:11px;color:#6a7f88;word-break:break-all;margin-top:6px}
+  .bad{color:#c23a2b} .ok{color:#3d7b14}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} td,th{text-align:left;padding:4px 6px;border-bottom:1px solid #eef0f4}
+  code{font-size:12px}
+</style>
+</head>
+<body>
+<main>
+  <h1>🏪 Business dashboard</h1>
+  <p class="muted">For registered Flavor Quest restaurants. Generate a one-time QR check-in code, then print or show it to a guest. Each code works once.</p>
+
+  <section class="card" id="signin" hidden>
+    <h2>Sign in</h2>
+    <p class="muted">Use the email on your Flavor Quest business account. We'll email you a sign-in link.</p>
+    <form id="signinForm"><input type="email" id="email" required placeholder="you@restaurant.com" autocomplete="email"> <button type="submit">Email me a link</button></form>
+    <p class="muted" id="signinMsg" aria-live="polite"></p>
+  </section>
+
+  <section id="dash" hidden>
+    <p class="muted">Signed in as <b id="who"></b> · <a href="#" id="signout">Sign out</a></p>
+    <div id="bizList"></div>
+  </section>
+  <p class="muted" id="status" aria-live="polite">Loading…</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
+<script src="js/supabase-config.js"></script>
+<script src="js/qrcode.js"></script>
+<script>
+(function () {
+  var sb = window.fqSupabase();
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var siteBase = location.href.replace(/[?#].*$/, '').replace(/business\.html$/, '');
+  var checkinUrl = function (token) { return siteBase + 'checkin/?token=' + encodeURIComponent(token); };
+
+  function drawQR(canvas, text) {
+    var qr = qrcode(0, 'M'); qr.addData(text); qr.make();
+    var n = qr.getModuleCount(), cell = 10, margin = 4 * cell, size = n * cell + margin * 2;
+    canvas.width = size; canvas.height = size;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, size, size); ctx.fillStyle = '#000';
+    for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (qr.isDark(r, c)) ctx.fillRect(margin + c * cell, margin + r * cell, cell, cell);
+  }
+
+  async function loadTokens(bizId, el) {
+    var res = await sb.from('qr_checkins').select('created_at,used_at').eq('business_id', bizId).order('created_at', { ascending: false }).limit(10);
+    if (res.error || !res.data.length) { el.innerHTML = ''; return; }
+    el.innerHTML = '<table><tr><th>Created</th><th>Status</th></tr>' + res.data.map(function (t) {
+      return '<tr><td>' + esc(new Date(t.created_at).toLocaleString()) + '</td><td>' + (t.used_at ? '✅ used ' + esc(new Date(t.used_at).toLocaleString()) : '🟡 not used yet') + '</td></tr>';
+    }).join('') + '</table>';
+  }
+
+  function bizCard(b) {
+    var sec = document.createElement('section');
+    sec.className = 'card';
+    sec.innerHTML = '<h2>' + esc(b.name) + '</h2>' +
+      '<p class="muted">Status: <b>' + esc(b.status) + '</b>' + (b.status !== 'live' ? ' — promos only show to guests while your listing is live.' : '') + '</p>' +
+      '<button class="gen">＋ Generate QR check-in code</button>' +
+      '<div class="qr" hidden><canvas></canvas><div class="url"></div>' +
+      '<button class="dl">⬇️ Download PNG</button><button class="ghost print">🖨️ Print</button></div>' +
+      '<p class="muted err bad" aria-live="polite"></p><div class="tokens"></div>';
+    var gen = sec.querySelector('.gen'), box = sec.querySelector('.qr'), canvas = sec.querySelector('canvas'), err = sec.querySelector('.err');
+    gen.onclick = async function () {
+      gen.disabled = true; err.textContent = '';
+      var res = await sb.rpc('generate_qr_token', { p_business_id: b.id });
+      gen.disabled = false;
+      if (res.error) { err.textContent = res.error.code === '42501' ? 'Only the business owner can generate codes.' : 'Could not generate a code: ' + res.error.message; return; }
+      var url = checkinUrl(res.data);
+      drawQR(canvas, url);
+      sec.querySelector('.url').textContent = url;
+      box.hidden = false;
+      loadTokens(b.id, sec.querySelector('.tokens'));
+    };
+    sec.querySelector('.dl').onclick = function () {
+      var a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = 'flavor-quest-checkin-' + b.id + '-' + Date.now() + '.png';
+      document.body.appendChild(a); a.click(); a.remove();
+    };
+    sec.querySelector('.print').onclick = function () {
+      var w = window.open('', '_blank');
+      if (!w) return;
+      w.document.write('<title>QR check-in</title><div style="text-align:center;font-family:sans-serif"><h2>Check in with Flavor Quest</h2><p>' + esc(b.name) + '</p><img style="width:320px" src="' + canvas.toDataURL('image/png') + '"><p style="font-size:11px">One-time code</p></div>');
+      w.document.close(); w.focus(); w.print();
+    };
+    loadTokens(b.id, sec.querySelector('.tokens'));
+    return sec;
+  }
+
+  async function show(session) {
+    $('status').textContent = '';
+    if (!session) { $('signin').hidden = false; $('dash').hidden = true; return; }
+    $('signin').hidden = true; $('dash').hidden = false;
+    $('who').textContent = session.user.email || session.user.id;
+    var res = await sb.from('businesses').select('id,name,status').eq('owner_id', session.user.id).order('name');
+    var list = $('bizList'); list.innerHTML = '';
+    if (res.error) { list.innerHTML = '<p class="bad">Could not load your businesses.</p>'; return; }
+    if (!res.data.length) { list.innerHTML = '<div class="card"><p class="muted">No registered business is linked to this account yet. Contact Flavor Quest to link your restaurant.</p></div>'; return; }
+    res.data.forEach(function (b) { list.appendChild(bizCard(b)); });
+  }
+
+  $('signinForm').onsubmit = async function (e) {
+    e.preventDefault();
+    $('signinMsg').textContent = 'Sending…';
+    var res = await sb.auth.signInWithOtp({ email: $('email').value.trim(), options: { emailRedirectTo: siteBase + 'business.html', shouldCreateUser: false } });
+    $('signinMsg').textContent = res.error ? 'Could not send the link: ' + res.error.message : 'Check your email for the sign-in link.';
+  };
+  $('signout').onclick = async function (e) { e.preventDefault(); await sb.auth.signOut(); show(null); };
+
+  sb.auth.getSession().then(function (r) { show(r.data.session); });
+  sb.auth.onAuthStateChange(function (_evt, session) { show(session); });
+})();
+</script>
+</body>
+</html>

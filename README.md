@@ -145,3 +145,13 @@ python3 tests/round2.py http://localhost:8000/ /tmp/shots/
 - **Flavor Cast avatars:** Adaeze, Raven, Marisol, Valentina and Noor (`assets/avatars/*-256.webp` / `*-512.webp`, JPG copies too).
 - **Syren Harbour** (71 Water St, Woods Hole) added as the featured story start, with 17 dishes from its menu. The five Chapter 1 orders are tagged with `hero`.
 - Tests: `python3 tests/round3.py [BASE] [SHOTS] [FACE_IMAGE]` and `tests/round2.py`.
+
+## QR check-in (one-time codes, Supabase)
+- **Owners:** open `business.html`, sign in with the email link, and tap **Generate QR check-in code**. The QR (drawn in the browser with `js/qrcode.js`, no API) encodes `<site>/checkin/?token=…`. Download it as a PNG or print it. Each code works **once**.
+- **Guests:** scanning opens `checkin/?token=…`, which calls the `redeem_qr_token` RPC. On success the app opens the restaurant page with the **active promo** shown (and the usual +25 XP check-in). Used or unknown codes show a clear error.
+- Backend (Supabase project `jyiswqofjzbnyxflfygz`): table `qr_checkins`, RPCs `generate_qr_token(p_business_id)` (owner or service role only) and `redeem_qr_token(p_token, p_guest_token)`. Active promos come from `businesses.promo_config` while the business is `live` and `free_promo_expires_at` hasn't passed.
+- Boost: a `dish_logs` row with `checkin_id` set to a check-in the same user redeemed adds 1 (once per check-in, within 24h) to `restaurants.checkin_boost_count`, for the near-me feed.
+- `js/supabase-config.js` holds the browser-safe publishable key only.
+- Test: `python3 tests/qr_checkin.py http://localhost:8931/flavor-quest/ <fresh token>`.
+- The dish-log boost only moves once dish logs are synced to Supabase (this game still keeps them in localStorage).
+- Setup: set `businesses.owner_id` to the owner's Supabase Auth user id, and add `https://platinum00001.github.io/flavor-quest/business.html` to Supabase Auth → URL Configuration → Redirect URLs.

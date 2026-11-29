@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Flavor Quest – Check in</title>
+<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+<style>
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;margin:0;background:#141825;color:#fff;min-height:100vh;display:flex;align-items:center;justify-content:center}
+  .card{background:#fff;color:#141825;border-radius:20px;padding:26px 22px;max-width:380px;width:calc(100% - 40px);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  h1{font-family:Georgia,serif;margin:6px 0 8px;font-size:24px}
+  .big{font-size:44px} .muted{color:#6a7f88;font-size:14px}
+  .promo{background:#f3e7cc;color:#6e4f12;border-radius:14px;padding:12px;margin:14px 0;font-weight:700}
+  .btn{display:inline-block;margin-top:14px;padding:12px 18px;border-radius:12px;background:#34495f;color:#fff;font-weight:700;text-decoration:none}
+</style>
+</head>
+<body>
+<main class="card" id="card" aria-live="polite">
+  <div class="big">⏳</div><h1>Checking you in…</h1><p class="muted">One moment.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script>
+(async function () {
+  var card = document.getElementById('card');
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  function fail(icon, title, msg) {
+    card.innerHTML = '<div class="big">' + icon + '</div><h1>' + esc(title) + '</h1><p class="muted">' + esc(msg) + '</p><a class="btn" href="../">Open Flavor Quest</a>';
+  }
+  var token = (new URLSearchParams(location.search).get('token') || '').trim();
+  // Drop the token from the address bar so a refresh or shared link can't try to reuse it
+  history.replaceState(null, '', location.pathname);
+  if (!/^[0-9a-f]{16,128}$/i.test(token)) return fail('❓', 'No check-in code', 'This link is missing its QR code. Scan the code at the restaurant again.');
+  try {
+    var sb = window.fqSupabase();
+    var args = { p_token: token };
+    var guest = localStorage.getItem('fq.guestToken');
+    if (guest) args.p_guest_token = guest;
+    var res = await sb.rpc('redeem_qr_token', args);
+    if (res.error) {
+      var code = res.error.code;
+      if (code === 'QR409') return fail('✅', 'Already used', 'This QR code has already been used. Each code works once — ask the restaurant for a fresh one.');
+      if (code === 'QR404') return fail('❓', 'Code not found', 'We couldn\u2019t find this QR code. Check you scanned the right one, or ask the restaurant for a new code.');
+      return fail('⚠️', 'Check-in failed', 'Something went wrong. Please try scanning again.');
+    }
+    var row = Array.isArray(res.data) ? res.data[0] : res.data;
+    if (!row) return fail('⚠️', 'Check-in failed', 'No response from the server. Please try again.');
+    // Hand off to the main app: it awards check-in XP (?r=) and opens the restaurant page,
+    // where the active promo is surfaced from sessionStorage.
+    sessionStorage.setItem('fq.activePromo', JSON.stringify({
+      rid: row.restaurant_id, business: row.business_name, checkinId: row.checkin_id,
+      promos: row.promos || [], at: Date.now()
+    }));
+    var promo = (row.promos || [])[0];
+    card.innerHTML = '<div class="big">📍</div><h1>Checked in at ' + esc(row.business_name) + '!</h1>' +
+      (promo ? '<div class="promo">🎁 ' + esc(promo.label || 'Special offer') + '</div>' : '') +
+      '<p class="muted">Opening the restaurant page…</p>';
+    setTimeout(function () { location.replace('../' + (row.restaurant_id ? '?r=' + encodeURIComponent(row.restaurant_id) : '')); }, 1200);
+  } catch (e) {
+    fail('📶', 'Couldn\u2019t reach Flavor Quest', 'Check your connection and scan again.');
+  }
+})();
+</script>
+</body>
+</html>
