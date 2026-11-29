@@ -615,6 +615,16 @@
         ${groups[k].map(([dsh, i]) => dishRowHTML(r, dsh, i)).join('')}</div>`;
     }).join('');
   }
+  // Active promo handed over by checkin/ after a successful one-time QR redemption (valid 24h)
+  function promoHTML(r) {
+    let p = null;
+    try { p = JSON.parse(sessionStorage.getItem('fq.activePromo') || 'null'); } catch (e) { p = null; }
+    if (!p || p.rid !== r.id || Date.now() - (p.at || 0) > 864e5 || !(p.promos || []).length) return '';
+    return p.promos.map(x => `<div class="gift"><span class="tag">QR check-in offer</span>
+      <small style="opacity:.9;font-weight:700">ACTIVE PROMO · ${esc(r.name)}</small>
+      <div class="gv" style="margin:6px 0 2px">🎁 ${esc(x.label || 'Special offer')}</div>
+      <div class="gp">Show this screen to your server.</div></div>`).join('');
+  }
   function openRestaurant(id) {
     const r = rById(id);
     if (!r) return toast('❓', 'Unknown restaurant');
@@ -630,6 +640,7 @@
       ${r.description ? `<p>${esc(r.description)}</p>` : ''}
       ${r.storyStart ? `<div class="cast-row" style="margin:4px 0 10px">${HEROINES.map(h => `<span class="cast-chip" title="${esc(h.full)} orders the ${esc(h.dish)}">${avatarHTML(h.id, 'sm')}<span style="${fcss(h.flavor)}">${esc(h.name)}</span></span>`).join('')}</div>` : ''}
       ${checkedToday ? '<div class="preview-note">✅ Checked in today. Come back tomorrow for another check-in bonus.</div>' : r.participating ? `<div class="preview-note">📱 Scan this restaurant's Flavor Quest QR code on-site to check in for +${CONFIG.XP.checkin} XP.</div>` : ''}
+      ${promoHTML(r)}
       ${giftHTML(r)}
       <div class="spread" style="margin-top:14px"><h3 style="margin:0">Dishes by flavor combo</h3><button class="btn small ghost" data-adddish="${esc(r.id)}">＋ Add a dish</button></div>
       <p class="hint" style="margin-top:2px">"Likely" dishes haven't been checked against the menu yet. Tap ✎ to confirm or fix the flavors.</p>
