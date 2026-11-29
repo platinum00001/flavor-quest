@@ -153,16 +153,5 @@ python3 tests/round2.py http://localhost:8000/ /tmp/shots/
 - Boost: a `dish_logs` row with `checkin_id` set to a check-in the same user redeemed adds 1 (once per check-in, within 24h) to `restaurants.checkin_boost_count`, for the near-me feed.
 - `js/supabase-config.js` holds the browser-safe publishable key only.
 - Test: `python3 tests/qr_checkin.py http://localhost:8931/flavor-quest/ <fresh token>`.
-
-## One-time QR check-ins (Supabase)
-Registered businesses can hand out **one-time** QR codes backed by Supabase (project `jyiswqofjzbnyxflfygz`).
-- **`business.html`** – business dashboard. The owner signs in with an emailed link, taps **Generate QR check-in code** (calls the `generate_qr_token` RPC), and downloads a PNG or prints it. QR images are drawn in the browser with `js/qrcode.js`; no QR API is used. Recent codes and whether they've been used are listed below.
-- **`checkin/?token=…`** – what the QR code opens. It calls the `redeem_qr_token` RPC. On success it opens the restaurant page (`?r=<restaurant_id>`, which also gives the usual check-in XP), with the active promo shown as an **ACTIVE PROMO** card for 24 hours. Codes that were already used or don't exist get a clear error screen.
-- `js/supabase-config.js` holds the project URL and the **publishable** key, which is safe in the browser. Never put a service_role key in this repo.
-
-Setup notes:
-- A business can only generate codes when `businesses.owner_id` is set to the owner's Supabase Auth user id.
-- Add `https://platinum00001.github.io/flavor-quest/business.html` to Supabase Auth → URL Configuration → Redirect URLs so the sign-in link returns to the dashboard.
-- Boost: a `dish_logs` row with `checkin_id` set to a check-in the same user redeemed (within 24h) adds 1 to `restaurants.checkin_boost_count`, at most once per check-in. This game still keeps dish logs in localStorage, so that counter will only move once dish logs are synced to Supabase.
-
-Test: `python3 tests/qr_checkin.py http://localhost:8931/flavor-quest/ <fresh token>` (the test uses up the token).
+- The dish-log boost only moves once dish logs are synced to Supabase (this game still keeps them in localStorage).
+- Setup: set `businesses.owner_id` to the owner's Supabase Auth user id, and add `https://platinum00001.github.io/flavor-quest/business.html` to Supabase Auth → URL Configuration → Redirect URLs.
