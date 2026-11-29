@@ -418,3 +418,18 @@ a{color:var(--sea)}
 .hero-tag{display:inline-block;vertical-align:-6px;margin-right:6px}
 .dr-main b .price{font-weight:700;color:var(--muted);font-size:12px}
 .avatar-grid.cast .avatar{width:56px;height:56px}
+
+/* ---------- Live layer: challenges, events, chefs, vendors (js/fq-live.js) ---------- */
+.fq-board-banner:empty{display:none}
+.fq-challenge{border:2px solid var(--navy);background:linear-gradient(135deg,#f3e7cc,#fff)}
+.fq-challenge .meter{margin:6px 0 4px}
+.fq-event{background:#f1ddd6}
+.fq-vendor{padding:10px 0;border-top:1px solid rgba(144,158,173,.35)}
+.fq-vendor:first-of-type{border-top:0}
+.fq-chef-badge{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:700;background:#e3e9ef;color:var(--navy);border:1px solid var(--steel);cursor:pointer}
+.fq-chef-badge.verified{background:#dfe9dc;color:#33573a;border-color:#6f8f6a}
+.fq-chef-row{padding:6px 0}
+.fq-chef-row small{display:block;margin-top:2px}
+.fq-lead label{display:block;font-weight:700;font-size:14px;margin:10px 0 4px}
+.fq-lead input,.fq-lead select,.fq-lead textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border-radius:10px;border:2px solid var(--sky);font:inherit;font-weight:400}
+.fq-lead-err{color:#8a3a2b;font-weight:700}

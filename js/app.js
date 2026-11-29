@@ -493,6 +493,7 @@
     all.filter(r => !r.featured).forEach(r => { const g = r.village || r.town || 'Other'; (groups[g] = groups[g] || []).push(r); });
     const order = Object.keys(groups).sort((a, b) => a.localeCompare(b));
     v.innerHTML = `
+      <div id="fqBoardBanner" class="fq-board-banner" aria-live="polite"></div>
       <div class="card hero">
         <div class="row">${avatarHTML(state.profile.avatar)}<div><h2 style="margin:0">Ahoy, ${esc(state.profile.name)}!</h2><p style="margin:2px 0 0">Next stop on your flavor quest:</p></div></div>
         <div style="margin-top:14px;background:rgba(255,255,255,.14);border-radius:14px;padding:12px">
@@ -595,7 +596,7 @@
   }
   function dishRowHTML(r, dish, i) {
     return `<div class="dishrow">
-      <div class="dr-main"><b>${dish.hero && AV['h-' + dish.hero] ? `<span class="hero-tag" title="${esc(AV['h-' + dish.hero].full)} orders this in Chapter 1">${avatarHTML('h-' + dish.hero, 'xs')}</span>` : ''}${esc(dish.name)}${dish.price ? ` <small class="price">${esc(dish.price)}</small>` : ''}</b>
+      <div class="dr-main"><b>${dish.hero && AV['h-' + dish.hero] ? `<span class="hero-tag" title="${esc(AV['h-' + dish.hero].full)} orders this in Chapter 1">${avatarHTML('h-' + dish.hero, 'xs')}</span>` : ''}${esc(dish.name)}${dish.price ? ` <small class="price">${esc(dish.price)}</small>` : ''}<span class="fq-chef-slot" data-chef-rid="${esc(r.id)}" data-chef-dish="${esc(dish.name)}"></span></b>
         <span class="mini-flavors">${texTags(dish.textures)}</span>
         <small>${dish.mine ? '🙋 Added by you' : dish.suggested ? '💡 Likely dish (unverified)' : '✓ On the menu'}</small></div>
       <div class="dr-act"><button class="btn small coral" data-logdish="${esc(r.id)}|${i}">Log</button>
@@ -631,6 +632,7 @@
       ${r.storyStart ? `<div class="cast-row" style="margin:4px 0 10px">${HEROINES.map(h => `<span class="cast-chip" title="${esc(h.full)} orders the ${esc(h.dish)}">${avatarHTML(h.id, 'sm')}<span style="${fcss(h.flavor)}">${esc(h.name)}</span></span>`).join('')}</div>` : ''}
       ${checkedToday ? '<div class="preview-note">✅ Checked in today. Come back tomorrow for another check-in bonus.</div>' : r.participating ? `<div class="preview-note">📱 Scan this restaurant's Flavor Quest QR code on-site to check in for +${CONFIG.XP.checkin} XP.</div>` : ''}
       ${giftHTML(r)}
+      <div class="fq-chefs-slot" data-rid="${esc(r.id)}" data-rname="${esc(r.name)}"></div>
       <div class="spread" style="margin-top:14px"><h3 style="margin:0">Dishes by flavor combo</h3><button class="btn small ghost" data-adddish="${esc(r.id)}">＋ Add a dish</button></div>
       <p class="hint" style="margin-top:2px">"Likely" dishes haven't been checked against the menu yet. Tap ✎ to confirm or fix the flavors.</p>
       ${dishesByComboHTML(r)}
