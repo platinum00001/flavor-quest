@@ -374,6 +374,8 @@ a{color:var(--sea)}
 /* image avatars */
 .avatar.img{padding:0;overflow:hidden;background:var(--mist);border-color:var(--ring,#fff);box-shadow:0 0 0 2px var(--navy),0 3px 8px rgba(20,24,37,.2)}
 .avatar.img img{width:100%;height:100%;object-fit:cover;display:block}
+.avatar.img.food{background:var(--ring,#fff)}
+.avatar.img.food img{object-fit:contain}
 .avatar.img.badge{background:transparent;border:0;border-radius:0;box-shadow:none;overflow:visible}
 .avatar.img.badge img{object-fit:contain;filter:drop-shadow(0 2px 3px rgba(20,24,37,.35))}
 .avatar.xs{width:24px;height:24px;font-size:13px;border-width:1.5px}

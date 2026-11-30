@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img">
+  <circle cx="256" cy="256" r="256" fill="#3f7aa6"/>
+  
+  <ellipse cx="256" cy="424" rx="120" ry="14" fill="#000" opacity=".12"/>
+  <!-- classic soft-pretzel: two loops on a bottom bow, drawn as thick strokes -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M118 250 C118 390 394 390 394 250" stroke="#c47a32" stroke-width="64"/>
+    <circle cx="172" cy="196" r="86" stroke="#c47a32" stroke-width="64"/>
+    <circle cx="340" cy="196" r="86" stroke="#c47a32" stroke-width="64"/>
+    <path d="M200 268 C220 340 300 356 348 308" stroke="#c47a32" stroke-width="58"/>
+    <path d="M312 268 C292 340 212 356 164 308" stroke="#c47a32" stroke-width="58"/>
+
+    <path d="M118 250 C118 390 394 390 394 250" stroke="#e8a85a" stroke-width="44"/>
+    <circle cx="172" cy="196" r="86" stroke="#e8a85a" stroke-width="44"/>
+    <circle cx="340" cy="196" r="86" stroke="#e8a85a" stroke-width="44"/>
+    <path d="M200 268 C220 340 300 356 348 308" stroke="#f0b56a" stroke-width="38"/>
+    <path d="M312 268 C292 340 212 356 164 308" stroke="#d49248" stroke-width="38"/>
+  </g>
+  <g fill="#fff">
+    <rect x="160" y="130" width="11" height="11" rx="2" transform="rotate(20 165 135)"/>
+    <rect x="200" y="168" width="9" height="9" rx="2" transform="rotate(-16 204 172)"/>
+    <rect x="330" y="128" width="11" height="11" rx="2" transform="rotate(-22 335 133)"/>
+    <rect x="292" y="170" width="9" height="9" rx="2" transform="rotate(14 296 174)"/>
+    <rect x="256" y="214" width="8" height="8" rx="2" transform="rotate(8 260 218)"/>
+    <rect x="150" y="280" width="10" height="10" rx="2" transform="rotate(-12 155 285)"/>
+    <rect x="352" y="276" width="10" height="10" rx="2" transform="rotate(18 357 281)"/>
+    <rect x="216" y="348" width="9" height="9" rx="2" transform="rotate(-20 220 352)"/>
+    <rect x="286" y="350" width="9" height="9" rx="2" transform="rotate(12 290 354)"/>
+  </g>
+
+</svg>
