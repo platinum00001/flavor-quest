@@ -48,11 +48,11 @@
   ];
   // The five Flavor Cast heroines from the Syren Harbour story
   const HEROINES = [
-    { id: 'h-sweet', flavor: 'sweet', name: 'Adaeze', full: 'Adaeze Okafor', role: 'Sweet, the charmer', dish: 'Haka style Jerk Chicken' },
-    { id: 'h-sour', flavor: 'sour', name: 'Raven', full: 'Raven Cruz', role: 'Sour, the one with attitude', dish: 'Mojo Criollo Shrimp' },
-    { id: 'h-salty', flavor: 'salty', name: 'Marisol', full: 'Marisol Duarte', role: 'Salty, straight off the ocean', dish: 'Shrimp Milanesa' },
-    { id: 'h-bitter', flavor: 'bitter', name: 'Valentina', full: 'Valentina Sokol', role: 'Bitter, the acquired taste', dish: 'Espresso Martini Nitro Mocktail' },
-    { id: 'h-umami', flavor: 'umami', name: 'Noor', full: 'Noor Al-Mansouri', role: 'Umami, the smooth operator', dish: 'Porchetta Pernil' }
+    { id: 'h-sweet', flavor: 'sweet', name: 'Adaeze', food: 'Honey', full: 'Adaeze Okafor', role: 'Sweet, the charmer', dish: 'Haka style Jerk Chicken' },
+    { id: 'h-sour', flavor: 'sour', name: 'Raven', food: 'Lemon', full: 'Raven Cruz', role: 'Sour, the one with attitude', dish: 'Mojo Criollo Shrimp' },
+    { id: 'h-salty', flavor: 'salty', name: 'Marisol', food: 'Pretzel', full: 'Marisol Duarte', role: 'Salty, straight off the ocean', dish: 'Shrimp Milanesa' },
+    { id: 'h-bitter', flavor: 'bitter', name: 'Valentina', food: 'Coffee', full: 'Valentina Sokol', role: 'Bitter, the acquired taste', dish: 'Espresso Martini Nitro Mocktail' },
+    { id: 'h-umami', flavor: 'umami', name: 'Noor', food: 'Mushroom', full: 'Noor Al-Mansouri', role: 'Umami, the smooth operator', dish: 'Porchetta Pernil' }
   ].map(h => Object.assign(h, { img: `assets/avatars/${h.flavor}-256.webp`, img512: `assets/avatars/${h.flavor}-512.webp` }));
   HEROINES.forEach(h => AVATARS.push(Object.assign({ heroine: true, icon: '', bg: '#c0cdd4' }, h)));
   const AV = Object.fromEntries(AVATARS.map(a => [a.id, a]));
@@ -239,7 +239,7 @@
   const fmtDate = ts => new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   const allRestaurants = () => mergedRestaurants;
   const rById = id => allRestaurants().find(r => r.id === id);
-  // Avatars: emoji, Flavor Cast heroine image, or the player's own photo (original or Syren-style badge)
+  // Avatars: emoji, flavor food-icon, or the player's own photo (original or Syren-style badge)
   function avatarHTML(id, cls, photo) {
     if (id === 'photo') {
       const ph = photo || (state.profile && state.profile.photo);
@@ -250,7 +250,10 @@
       id = 'lobster';
     }
     const a = AV[id] || AVATARS[0];
-    if (a.img) return `<span class="avatar img ${cls || ''}" style="--ring:${F[a.flavor].color}"><img src="${a.img}" alt="${esc(a.full)}" loading="lazy"></span>`;
+    if (a.img) {
+      const label = a.food ? `${a.food}, ${F[a.flavor].name}` : a.full;
+      return `<span class="avatar img food ${cls || ''}" style="--ring:${F[a.flavor].color}"><img src="${a.img}" alt="${esc(label)}" loading="lazy"></span>`;
+    }
     return `<span class="avatar ${cls || ''}" style="background:${a.bg}">${a.icon}</span>`;
   }
   const avIcon = id => id === 'photo' ? '📸' : AV[id] && AV[id].heroine ? '✨' : (AV[id] || AVATARS[0]).icon;
@@ -356,7 +359,7 @@
 
   // ---------- Avatar picker (photo + Flavor Cast + classic mascots) ----------
   function avatarPickerHTML(sel, photo, size) {
-    const opt = a => `<button class="avatar-opt ${sel === a.id ? 'sel' : ''}" data-av="${a.id}">${avatarHTML(a.id, size)}<span>${esc(a.name)}</span></button>`;
+    const opt = a => `<button class="avatar-opt ${sel === a.id ? 'sel' : ''}" data-av="${a.id}">${avatarHTML(a.id, size)}<span>${esc(a.heroine && a.food ? a.food : a.name)}</span></button>`;
     const mine = photo && (photo.orig || photo.badge);
     return `<div class="photo-av card flat">
         <div class="ribbon-title"><span>Your photo</span></div>
@@ -370,7 +373,7 @@
         </div>
         <p class="privacy">🔒 Your photo stays on your phone. Nothing is uploaded.</p>
       </div>
-      <div class="ribbon-title"><span>The Flavor Cast</span></div>
+      <div class="ribbon-title"><span>The five flavors</span></div>
       <div class="avatar-grid cast">${AVATARS.filter(a => a.heroine).map(opt).join('')}</div>
       <div class="ribbon-title"><span>Classic mascots</span></div>
       <div class="avatar-grid">${AVATARS.filter(a => !a.heroine).map(opt).join('')}</div>`;
@@ -525,7 +528,7 @@
     if (!sh) return '';
     return `<div class="card story">
       <div class="ribbon-title"><span>Chapter 1 · The Harbour</span></div>
-      <img class="lineup" src="assets/avatars/lineup-1200.webp" alt="The Flavor Cast: Adaeze, Raven, Marisol, Valentina and Noor" loading="lazy">
+      <img class="lineup" src="assets/avatars/lineup-1200.webp" alt="The five flavors: Honey for Sweet, Lemon for Sour, Pretzel for Salty, Coffee for Bitter, Mushroom for Umami" loading="lazy">
       <p>Your quest starts at <b>${esc(sh.name)}</b>, ${esc(sh.address || '')}. Five strangers walk in, each one a flavor. Order what they order.</p>
       <div class="cast-row">${HEROINES.map(h => `<button class="cast-chip" data-rest="${esc(sh.id)}" title="${esc(h.full)}: ${esc(h.dish)}">${avatarHTML(h.id, 'sm')}<span style="${fcss(h.flavor)}">${F[h.flavor].name}</span></button>`).join('')}</div>
       <button class="btn block" data-rest="${esc(sh.id)}" style="margin-top:10px">⚓ Start at ${esc(sh.name)}</button></div>`;

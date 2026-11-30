@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img">
+  <circle cx="256" cy="256" r="256" fill="#d6a933"/>
+  
+  <ellipse cx="256" cy="410" rx="90" ry="14" fill="#000" opacity=".12"/>
+  <!-- lemon body -->
+  <ellipse cx="256" cy="268" rx="128" ry="108" fill="#f5d031"/>
+  <ellipse cx="256" cy="268" rx="112" ry="94" fill="#ffe56a"/>
+  <!-- blossom end -->
+  <ellipse cx="256" cy="162" rx="22" ry="12" fill="#e0c02a"/>
+  <circle cx="256" cy="158" r="6" fill="#c9a51c"/>
+  <!-- leaf -->
+  <path d="M300 150 c40-54 96-58 118-28-28 40-86 50-118 28 z" fill="#5f8f3a"/>
+  <path d="M300 150 c22-8 54-6 78 8" fill="none" stroke="#3f6a24" stroke-width="4" stroke-linecap="round"/>
+  <path d="M292 148 c8-16 6-28-4-36 14 2 28 16 22 36 z" fill="#7a2f48" opacity=".0"/>
+  <!-- stem -->
+  <path d="M256 154 c-4-22 6-38 22-46" fill="none" stroke="#5e3a16" stroke-width="8" stroke-linecap="round"/>
+  <!-- highlight -->
+  <ellipse cx="208" cy="230" rx="36" ry="24" fill="#fff" opacity=".4"/>
+  <!-- subtle segment suggestion -->
+  <path d="M180 268 q76 70 152 0" fill="none" stroke="#e8c028" stroke-width="5" opacity=".55"/>
+
+</svg>

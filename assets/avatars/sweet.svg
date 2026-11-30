@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img">
+  <circle cx="256" cy="256" r="256" fill="#b8506f"/>
+  
+  <!-- honey jar -->
+  <ellipse cx="256" cy="402" rx="78" ry="14" fill="#000" opacity=".12"/>
+  <path d="M186 168 h140 a18 18 0 0 1 18 18 v150 c0 48-40 86-88 86 s-88-38-88-86 V186 a18 18 0 0 1 18-18 z" fill="#f4c14a"/>
+  <path d="M186 168 h140 a18 18 0 0 1 18 18 v36 H168 v-36 a18 18 0 0 1 18-18 z" fill="#f7d36a"/>
+  <path d="M200 250 h112 v70 c0 34-28 58-56 58 s-56-24-56-58 z" fill="#e09222"/>
+  <path d="M214 262 h84 v50 c0 24-20 42-42 42 s-42-18-42-42 z" fill="#c97816" opacity=".55"/>
+  <!-- highlight -->
+  <path d="M214 200 c0 0 8-18 22-18 10 0 14 10 14 18 0 0-8 6-22 6 s-14-6-14-6 z" fill="#fff" opacity=".45"/>
+  <!-- lid -->
+  <rect x="176" y="132" width="160" height="42" rx="10" fill="#7a2f48"/>
+  <rect x="186" y="140" width="140" height="10" rx="5" fill="#9a4660" opacity=".7"/>
+  <rect x="210" y="118" width="92" height="22" rx="7" fill="#5e2438"/>
+  <!-- drip -->
+  <path d="M318 330 c6 4 16 22 10 42-6 18-22 20-26 6-3-12 6-28 16-48 z" fill="#e09222"/>
+  <circle cx="316" cy="380" r="9" fill="#c97816"/>
+
+</svg>
