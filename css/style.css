@@ -418,3 +418,15 @@ a{color:var(--sea)}
 .hero-tag{display:inline-block;vertical-align:-6px;margin-right:6px}
 .dr-main b .price{font-weight:700;color:var(--muted);font-size:12px}
 .avatar-grid.cast .avatar{width:56px;height:56px}
+
+/* ---- Round 4: account sign-in ---- */
+.auth-buttons{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.auth-btn{gap:10px;font-size:16px}
+.auth-google{background:#fff;color:#1f1f1f;border:2px solid var(--line);box-shadow:0 2px 8px rgba(20,24,37,.08)}
+.auth-facebook{background:#1877f2;color:#fff;box-shadow:0 4px 12px rgba(24,119,242,.3)}
+.or-line{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--muted);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.or-line::before,.or-line::after{content:"";flex:1;height:1px;background:var(--line)}
+.signed-in-note{background:var(--cloud-2);border:2px solid var(--sky);border-radius:14px;padding:12px 14px;margin:14px 0;font-size:15px}
+.account-card{margin-bottom:14px}
+.account-card .auth-buttons{margin-top:0}
+.acct-pic{width:44px;height:44px;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;background:var(--mist);font-size:22px;flex:none;border:2px solid var(--gold)}

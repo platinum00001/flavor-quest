@@ -1,4 +1,4 @@
-/* Flavor Quest – Cape Cod. Plain JS, no build step. All progress lives in localStorage. */
+/* Flavor Quest – Cape Cod. Plain JS, no build step. Guests save in localStorage; signed-in players sync to Supabase (js/cloud.js). */
 (function () {
   'use strict';
 
@@ -154,7 +154,9 @@
       return Object.assign(blankState(), JSON.parse(raw));
     } catch (e) { return blankState(); }
   }
-  function save() {
+  function save(localOnly) {
+    if (!localOnly) state.updatedAt = Date.now();
+    if (!localOnly) setTimeout(schedulePush, 0);
     try { localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(state)); return true; }
     catch (e) { toast('⚠️', 'Your phone storage for this site is full. Try exporting, then removing some photos.'); return false; }
   }
@@ -405,8 +407,13 @@
           <div class="req ok"><span class="ck">🥨</span><span>Spot textures like crunchy or creamy for bonus rounds.</span></div>
           <div class="req ok"><span class="ck">🎁</span><span>Earn badges and rewards at participating restaurants.</span></div>
         </div>
-        <button class="btn coral block" id="onbNext">Start my quest →</button>
-        <p class="footer-note">No account needed — your progress saves on this device.</p></div>`;
+        ${cloudUser ? `<div class="signed-in-note">✅ Signed in${cloudMeta().name ? ' as <b>' + esc(cloudMeta().name) + '</b>' : ''}. Your progress saves to your account.</div>
+        <button class="btn coral block" id="onbNext">Start my quest →</button>`
+        : `${authButtonsHTML('onb')}
+        <div class="or-line"><span>or</span></div>
+        <button class="btn ghost block" id="onbNext">Play as guest →</button>
+        <p class="footer-note">Sign in to save progress across phones. Guests save on this device, and you can sign in later to keep it.</p>`}</div>`;
+      bindAuthButtons(v);
     } else if (onb.step === 1) {
       v.innerHTML = `<div class="onb">${steps}<h2 class="center" style="text-align:center">Pick your avatar</h2>
         ${avatarPickerHTML(onb.avatar, onb.photo)}
@@ -940,7 +947,10 @@
         bindCommon(root);
         $('#delDish', root).onclick = () => {
           if (!confirm('Delete this dish? XP and progress will be recalculated.')) return;
-          state.dishes = state.dishes.filter(x => x.id !== id); save(); closeSheet(); render();
+          state.dishes = state.dishes.filter(x => x.id !== id);
+          state.deletedDishes = (state.deletedDishes || []).concat(id);
+          save(); closeSheet(); render();
+          if (cloudUser) window.FQCloud.deleteDish(id).catch(e => console.warn('cloud delete', e));
         };
       });
   }
@@ -990,12 +1000,13 @@
   // ---------- Settings ----------
   function openSettings() {
     openSheet(`<div class="row" style="margin-bottom:10px">${avatarHTML(state.profile.avatar, 'lg')}<div><h2 style="margin:0">${esc(state.profile.name)}</h2><small class="muted">Exploring since ${fmtDate(state.profile.created)}</small></div></div>
+      ${accountCardHTML()}
       <h3>Profile</h3>
       <label class="field"><span>Name</span><input type="text" id="stName" maxlength="24" value="${esc(state.profile.name)}"></label>
       <div id="stPicker">${avatarPickerHTML(state.profile.avatar, state.profile.photo, 'sm')}</div>
       <button class="btn block" id="stSave">Save profile</button>
       <h3 style="margin-top:20px">Your save data</h3>
-      <p class="hint">Progress lives only in this browser. Export a backup to move it to another phone.</p>
+      <p class="hint">${cloudUser ? 'Progress saves to your account and syncs to any phone you sign in on. You can still export a backup.' : 'Guest mode: progress lives only in this browser. Sign in above to keep it on every phone, or export a backup.'}</p>
       <div class="settings-list">
         <button class="btn ghost block" id="stExport">⬇️ Export progress (JSON)</button>
         <label class="btn ghost block" style="position:relative;overflow:hidden">⬆️ Import progress<input type="file" accept="application/json,.json" id="stImport" style="position:absolute;inset:0;opacity:0"></label>
@@ -1008,6 +1019,9 @@
       const ctx = { get: () => av, set: id => { av = id; }, photo: () => ph, setPhoto: p => { ph = p; }, name: () => $('#stName', root).value.trim() || state.profile.name,
         rerender: () => { picker.innerHTML = avatarPickerHTML(av, ph, 'sm'); bindAvatarPicker(picker, ctx); } };
       bindAvatarPicker(picker, ctx);
+      bindAuthButtons(root);
+      if ($('#stSignOut', root)) $('#stSignOut', root).onclick = signOutFlow;
+      if ($('#stSyncNow', root)) $('#stSyncNow', root).onclick = async () => { await cloudPullMerge(true); await doPush(); toast('☁️', 'Synced'); };
       $('#stSave', root).onclick = async () => {
         const nm = $('#stName', root).value.trim();
         if (!nm) return toast('✏️', 'Name cannot be empty');
@@ -1038,7 +1052,7 @@
       $('#stHelp', root).onclick = openHelp;
       $('#stReset', root).onclick = () => {
         if (!confirm('Reset ALL progress? This cannot be undone (export a backup first).')) return;
-        state = blankState(); save(); rebuildRestaurants(); onb = { step: 0, avatar: 'lobster', name: '', flavor: null, photo: null }; closeSheet(); setTab('home');
+        state = Object.assign(blankState(), { cloudUser: state.cloudUser }); save(); rebuildRestaurants(); onb = { step: 0, avatar: 'lobster', name: '', flavor: null, photo: null }; closeSheet(); setTab('home');
       };
     });
   }
@@ -1236,6 +1250,7 @@
         if (!save()) { state.contrib.pop(); return; }
         rebuildRestaurants();
         showContribDone(c);
+        if (cloudUser) submitContrib(c);
       };
     });
   }
@@ -1244,8 +1259,10 @@
     openSheet(`<div class="celebrate"><span class="bigicon">🙌</span><h2>Saved to your app!</h2>
       <p class="muted">${esc(c.dish.name)} at ${esc(c.restaurant.name)}</p></div>
       <div class="mini-flavors" style="justify-content:center;margin-bottom:12px">${flavorTags(c.dish.flavors)}${texTags(c.dish.textures)}</div>
-      <a class="btn coral block" id="ctMail" href="${esc(mailtoFor(c))}">📧 Send to Flavor Quest</a>
-      <p class="hint" style="text-align:center">Opens your email app with a ready-to-send message to the Flavor Quest team.</p>
+      ${cloudUser ? `<div class="btn block light" id="ctSent">${c.submittedId ? '✅ Sent to the Flavor Quest team' : '☁️ Sending to the Flavor Quest team…'}</div>
+      <p class="hint" style="text-align:center">Sent from your account. We review it and add it for everyone. <a href="${esc(mailtoFor(c))}">Email it instead</a></p>`
+      : `<a class="btn coral block" id="ctMail" href="${esc(mailtoFor(c))}">📧 Send to Flavor Quest</a>
+      <p class="hint" style="text-align:center">Opens your email app with a ready-to-send message to the Flavor Quest team. Signed-in players send it in one tap.</p>`}
       <details style="margin-top:10px"><summary class="hint">Show the data line</summary><textarea readonly class="codebox" id="ctLine">${esc(line)}</textarea>
       <button class="btn ghost small" id="ctCopy" style="margin-top:6px">Copy</button></details>
       <div class="row" style="margin-top:14px"><button class="btn block ghost" data-rest="${esc(c.restaurant.id)}" style="flex:1">View restaurant</button>
@@ -1385,6 +1402,194 @@
   }
 
   // ---------- Boot ----------
+
+  // ---------- Cloud: Supabase sign-in + sync (js/cloud.js exposes window.FQCloud) ----------
+  let cloudUser = null, pushTimer = null, pushing = false, pushAgain = false, lastPushAt = 0, lastAvatarKey = '';
+  const PROVIDERS = [
+    { id: 'google', name: 'Google', icon: '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>' },
+    { id: 'facebook', name: 'Facebook', icon: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#fff" d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.69 4.53-4.69 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.96.93-1.96 1.89v2.25h3.33l-.53 3.49h-2.8V24C19.61 23.1 24 18.1 24 12.07z"/></svg>' }
+  ];
+  const cloudApi = () => (window.FQCloud && window.FQCloud.ok ? window.FQCloud : null);
+  const cloudMeta = () => (cloudApi() && cloudUser ? cloudApi().meta() : {});
+  function authButtonsHTML(prefix) {
+    return `<div class="auth-buttons">${PROVIDERS.map(p => `<button class="btn block auth-btn auth-${p.id}" data-auth="${p.id}" id="${prefix}Auth-${p.id}">${p.icon}<span>Continue with ${p.name}</span></button>`).join('')}</div>`;
+  }
+  function bindAuthButtons(root) {
+    $$('[data-auth]', root).forEach(b => b.onclick = () => startSignIn(b.dataset.auth, b));
+  }
+  async function startSignIn(provider, btn) {
+    const c = cloudApi();
+    const name = (PROVIDERS.find(p => p.id === provider) || {}).name || provider;
+    if (!c) { toast('📶', 'Sign-in is still loading. Check your connection and try again.'); return; }
+    if (btn) { btn.classList.add('disabled'); setTimeout(() => btn.classList.remove('disabled'), 4000); }
+    if (state.profile) save(true); // keep the guest save; it moves to the account after sign-in
+    let res;
+    try { res = await c.signIn(provider); } catch (e) { res = { ok: false, reason: String(e && e.message || e) }; }
+    if (btn) btn.classList.remove('disabled');
+    if (res.ok) return;
+    if (res.reason === 'provider_disabled') {
+      openSheet(`<div class="celebrate"><span class="bigicon">🔧</span><h2>${name} sign-in is almost ready</h2>
+        <p class="muted">We're still switching on ${name} login for Flavor Quest. Play as a guest for now. When you sign in later, your progress comes with you.</p></div>
+        <button class="btn block" id="dsOk">Got it</button>`, root => { $('#dsOk', root).onclick = closeSheet; });
+    } else toast('⚠️', `${name} sign-in didn't start: ${esc(res.reason)}`);
+  }
+  function accountCardHTML() {
+    if (cloudUser) {
+      const m = cloudMeta();
+      const pv = m.provider ? m.provider.charAt(0).toUpperCase() + m.provider.slice(1) : 'your account';
+      return `<div class="card flat account-card"><div class="row" style="gap:10px;align-items:center">
+        ${m.avatar ? `<img class="acct-pic" src="${esc(m.avatar)}" alt="" referrerpolicy="no-referrer">` : '<span class="acct-pic">☁️</span>'}
+        <div style="flex:1;min-width:0"><b>${esc(m.name || m.email || 'Signed in')}</b><br><small class="muted">Signed in with ${esc(pv)}${lastPushAt ? ' · synced ' + new Date(lastPushAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}</small></div></div>
+        <div class="row" style="margin-top:10px;gap:8px"><button class="btn ghost small" id="stSyncNow" style="flex:1">☁️ Sync now</button><button class="btn ghost small" id="stSignOut" style="flex:1">Sign out</button></div></div>`;
+    }
+    return `<div class="card flat account-card"><b>Save your quest to an account</b><p class="hint" style="margin:4px 0 10px">Sign in to keep your progress on every phone and send dish tips in one tap.</p>${authButtonsHTML('st')}</div>`;
+  }
+  async function signOutFlow() {
+    const c = cloudApi(); if (!c) return;
+    if (!confirm('Sign out? Your progress stays safe in your account. This phone goes back to a fresh guest game.')) return;
+    try { await doPush(); } catch (e) { /* best effort */ }
+    await c.signOut();
+    cloudUser = null;
+    state = blankState(); save(true); rebuildRestaurants();
+    onb = { step: 0, avatar: 'lobster', name: '', flavor: null, photo: null };
+    closeSheet(); setTab('home'); toast('👋', 'Signed out. Your progress is saved in your account.');
+  }
+  // Cloud copy of the save: photos live in Storage, so drop the big data URLs and keep the paths.
+  function cloudCopy() {
+    const s = JSON.parse(JSON.stringify(state));
+    delete s.cloudUser;
+    (s.dishes || []).forEach(d => { if (d.photoPath || /^https?:/.test(d.photo || '')) delete d.photo; if (d.receiptPath || /^https?:/.test(d.receipt || '')) delete d.receipt; delete d.synced; });
+    if (s.profile && s.profile.photo) delete s.profile.photo.orig;
+    return s;
+  }
+  function mergeById(older, newer) {
+    const m = new Map();
+    [...(older || []), ...(newer || [])].forEach(x => { if (x && x.id) m.set(x.id, Object.assign({}, m.get(x.id) || {}, x)); });
+    return [...m.values()];
+  }
+  function mergeSaves(local, remote) {
+    const remoteNewer = (remote.updatedAt || 0) > (local.updatedAt || 0);
+    const [older, newer] = remoteNewer ? [local, remote] : [remote, local];
+    const out = Object.assign(blankState(), older, newer);
+    const deleted = [...new Set([...(local.deletedDishes || []), ...(remote.deletedDishes || [])])];
+    out.deletedDishes = deleted;
+    out.dishes = mergeById(older.dishes, newer.dishes).filter(d => !deleted.includes(d.id)).sort((a, b) => a.ts - b.ts);
+    // keep local photo data URLs even when the newer copy only has storage paths
+    out.dishes.forEach(d => { const l = (local.dishes || []).find(x => x.id === d.id); if (l && l.photo && !d.photo) d.photo = l.photo; if (l && l.receipt && !d.receipt) d.receipt = l.receipt; });
+    out.customRestaurants = mergeById(older.customRestaurants, newer.customRestaurants);
+    out.contrib = mergeById(older.contrib, newer.contrib);
+    const ck = new Map(); [...(older.checkins || []), ...(newer.checkins || [])].forEach(c => ck.set(c.rid + '|' + c.date, c));
+    out.checkins = [...ck.values()];
+    out.profile = newer.profile || older.profile || null;
+    if (out.profile && older.profile && older.profile.photo && !(out.profile.photo || {}).orig && out.profile.photo && older.profile.photo.badge === out.profile.photo.badge) out.profile.photo.orig = older.profile.photo.orig;
+    out.created = Math.min(local.created || Date.now(), remote.created || Date.now());
+    out.updatedAt = Math.max(local.updatedAt || 0, remote.updatedAt || 0);
+    return out;
+  }
+  async function hydratePhotos() {
+    const c = cloudApi(); if (!c || !cloudUser) return;
+    const stale = v => !v || /^https?:/.test(v);
+    const need = (state.dishes || []).filter(d => (d.photoPath && stale(d.photo)) || (d.receiptPath && stale(d.receipt)));
+    if (!need.length) return;
+    try {
+      const ph = await c.signedUrls('food-photos', need.filter(d => d.photoPath && stale(d.photo)).map(d => d.photoPath));
+      const rc = await c.signedUrls('receipts', need.filter(d => d.receiptPath && stale(d.receipt)).map(d => d.receiptPath));
+      need.forEach(d => { if (stale(d.photo) && ph[d.photoPath]) d.photo = ph[d.photoPath]; if (stale(d.receipt) && rc[d.receiptPath]) d.receipt = rc[d.receiptPath]; });
+      save(true); render();
+    } catch (e) { console.warn('photo links', e); }
+  }
+  async function cloudPullMerge(force) {
+    const c = cloudApi(); if (!c || !cloudUser) return;
+    let row;
+    try { row = await c.pullSave(); } catch (e) { console.warn('cloud pull', e); return; }
+    const remote = row && row.save && (row.save.profile || (row.save.dishes || []).length) ? row.save : null;
+    const before = JSON.stringify(state);
+    if (!remote) {
+      // First sign-in: this device's guest save becomes the account's save.
+      if (state.profile) toast('☁️', 'Your quest is now saved to your account.');
+    } else if (state.cloudUser && state.cloudUser !== cloudUser.id) {
+      state = Object.assign(blankState(), remote);              // a different account used this phone before
+    } else if (!state.cloudUser && state.profile && remote.profile) {
+      state = mergeSaves(state, remote); toast('☁️', 'Welcome back! Merged this phone\'s progress into your account.');
+    } else if (force || (remote.updatedAt || 0) > (state.updatedAt || 0) || !state.profile) {
+      state = mergeSaves(state, remote);
+    }
+    state.cloudUser = cloudUser.id;
+    if (!state.profile && !onb.name) onb.name = (cloudMeta().name || '').split(' ')[0].slice(0, 24);
+    save(true);
+    if (JSON.stringify(state) !== before) { rebuildRestaurants(); render(); }
+    hydratePhotos();
+    if (!remote || (state.updatedAt || 0) > ((remote && remote.updatedAt) || 0) || state.dishes.some(d => !d.synced)) schedulePush(50);
+  }
+  function schedulePush(delay) {
+    if (!cloudUser || !cloudApi()) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(() => doPush().catch(e => console.warn('cloud push', e)), delay == null ? 1500 : delay);
+  }
+  async function doPush() {
+    const c = cloudApi(); if (!c || !cloudUser) return;
+    if (pushing) { pushAgain = true; return; }
+    pushing = true;
+    try {
+      let changed = false;
+      for (const d of state.dishes) {
+        if (d.synced) continue;
+        if (d.photo && d.photo.startsWith('data:') && !d.photoPath) { d.photoPath = await c.upload('food-photos', d.id, d.photo); changed = true; }
+        if (d.receipt && d.receipt.startsWith('data:') && !d.receiptPath) { d.receiptPath = await c.upload('receipts', d.id, d.receipt); changed = true; }
+        await c.upsertDish(d); d.synced = true; changed = true;
+      }
+      const p = state.profile;
+      if (p) {
+        const prof = { display_name: p.name, avatar: p.avatar, path: p.startFlavor || null };
+        const badge = p.photo && p.avatar === 'photo' ? (p.photo.use === 'orig' ? p.photo.orig : p.photo.badge) : '';
+        const key = badge ? badge.length + '|' + badge.slice(-40) : 'av:' + p.avatar;
+        if (key !== lastAvatarKey) {
+          if (badge) { p.avatarPath = await c.upload('avatars', 'avatar', badge); prof.avatar_url = p.avatarPath; }
+          else if (AV[p.avatar] && AV[p.avatar].img512) prof.avatar_url = new URL(AV[p.avatar].img512, location.href).href;
+          lastAvatarKey = key;
+        }
+        await c.upsertProfile(prof);
+      }
+      await c.pushSave(cloudCopy());
+      lastPushAt = Date.now();
+      if (changed) save(true);
+    } finally {
+      pushing = false;
+      if (pushAgain) { pushAgain = false; schedulePush(300); }
+    }
+  }
+  async function submitContrib(c) {
+    try {
+      c.submittedId = await cloudApi().submit(c, state.profile ? state.profile.name : '');
+      save(true);
+      const el = $('#ctSent'); if (el) el.textContent = '✅ Sent to the Flavor Quest team';
+    } catch (e) {
+      console.warn('submit', e);
+      const el = $('#ctSent'); if (el) el.outerHTML = `<a class="btn coral block" href="${esc(mailtoFor(c))}">📧 Couldn't send. Email it instead</a>`;
+    }
+  }
+  function onCloudUser(u, event) {
+    const was = cloudUser ? cloudUser.id : null;
+    cloudUser = u || null;
+    if (cloudUser && cloudUser.id !== was) {
+      if (event === 'SIGNED_IN' && !was) toast('✅', `Signed in${cloudMeta().name ? ' as ' + esc(cloudMeta().name.split(' ')[0]) : ''}`);
+      cloudPullMerge();
+    }
+    if (!cloudUser && was) render();
+    if (currentTab() === 'home' && !state.profile) render();
+  }
+  function initCloud() {
+    const c = cloudApi(); if (!c || initCloud.done) return;
+    initCloud.done = true;
+    if (c.urlError) toast('⚠️', 'Sign-in failed: ' + esc(c.urlError));
+    c.onChange(onCloudUser);
+    if (c.user) onCloudUser(c.user, 'INITIAL');
+    else if (!state.profile) render();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cloudUser) cloudPullMerge(); });
+  }
+  window.addEventListener('fq-cloud-ready', () => { if (booted) initCloud(); });
+  let booted = false;
+
   async function loadRestaurants() {
     try {
       const res = await fetch('data/restaurants.json', { cache: 'no-cache' });
@@ -1410,9 +1615,11 @@
       history.replaceState(null, '', location.pathname + location.hash);
     }
     render();
+    booted = true;
+    initCloud();
     if (state.profile) handlePendingCheckin();
   }
   // Expose a tiny API for debugging/tests
-  window.FlavorQuest = { CONFIG, NODES, get state() { return state; }, derive, suggestFor, restaurants: () => mergedRestaurants };
+  window.FlavorQuest = { CONFIG, NODES, get state() { return state; }, get cloudUser() { return cloudUser; }, mergeSaves, cloudCopy, derive, suggestFor, restaurants: () => mergedRestaurants };
   boot();
 })();

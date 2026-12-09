@@ -13,10 +13,12 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://jyiswqofjzbnyxflfygz.supabase.co" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=3">
+<link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 <div id="app">
@@ -51,7 +53,9 @@
 <div id="toasts" class="toasts" aria-live="polite"></div>
 <div id="confetti" class="confetti" aria-hidden="true"></div>
 
-<script src="js/avatar-studio.js?v=3"></script>
-<script src="js/app.js?v=3"></script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm">
+<script src="js/avatar-studio.js?v=4"></script>
+<script src="js/app.js?v=4"></script>
+<script type="module" src="js/cloud.js?v=4"></script>
 </body>
 </html>

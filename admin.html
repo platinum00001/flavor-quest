@@ -24,7 +24,18 @@
 <body>
 <main>
   <h1>🛠️ Merge player submissions</h1>
-  <p class="muted">Paste the JSON lines players emailed from "Send to Flavor Quest". This page merges them into <code>data/restaurants.json</code>. Download the result, replace the file in the repo, and commit. Everything runs in your browser, and nothing is uploaded.</p>
+  <p class="muted">Tips from signed-in players arrive in the cloud box below. Guest tips arrive by email as JSON lines from "Send to Flavor Quest". This page merges them into <code>data/restaurants.json</code>. Download the result, replace the file in the repo, and commit. Everything runs in your browser, and nothing is uploaded.</p>
+
+  <div class="card" id="cloudCard">
+    <h2 style="margin-top:0">☁️ Cloud submissions (signed-in players)</h2>
+    <p class="muted" id="cloudStatus">Loading…</p>
+    <div id="cloudAuth" hidden><button data-p="google">Sign in with Google</button><button data-p="facebook" class="ghost">Sign in with Facebook</button></div>
+    <div id="cloudTools" hidden>
+      <label class="opt">Show <select id="cloudFilter"><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="all">All</option></select></label>
+      <button id="cloudLoad">Refresh</button><button id="cloudToMerge" class="ghost">Add shown to step 2</button><button id="cloudOut" class="ghost">Sign out</button>
+      <ol id="cloudList"></ol>
+    </div>
+  </div>
 
   <h2>1. Current restaurants.json</h2>
   <p class="muted" id="curStatus">Loading the live file…</p>
@@ -110,6 +121,58 @@
   };
   $('copy').onclick = function(){ $('out').select(); try { navigator.clipboard.writeText($('out').value); } catch (e) { document.execCommand('copy'); } };
 })();
+</script>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm';
+const URL_ = 'https://jyiswqofjzbnyxflfygz.supabase.co', KEY = 'sb_publishable_eS0xFsFn07onoMfkAmGUJQ_mq9oSI8Z';
+const sb = createClient(URL_, KEY, { auth: { flowType: 'pkce', storageKey: 'flavorQuest.auth' } });
+const $ = id => document.getElementById(id);
+let rows = [];
+const line = r => JSON.stringify({ fq: 1, restaurant: r.restaurant, dish: r.dish, submittedAt: r.created_at, player: r.player_name || '' });
+const addLines = t => { $('lines').value += ($('lines').value ? '\n' : '') + t; };
+async function refresh() {
+  const { data: { session } } = await sb.auth.getSession();
+  const u = session && session.user;
+  $('cloudAuth').hidden = !!u; $('cloudTools').hidden = !u;
+  if (!u) { $('cloudStatus').textContent = 'Sign in with the admin account to review player submissions.'; return; }
+  const admin = (u.app_metadata || {}).role === 'admin';
+  $('cloudStatus').innerHTML = 'Signed in as <b></b>' + (admin ? ' (admin)' : '. <span class="warn">Not an admin yet, so you only see your own submissions. Ask the developer to set app_metadata.role = "admin" for this account.</span>');
+  $('cloudStatus').querySelector('b').textContent = u.email || u.id;
+  let q = sb.from('submissions').select('*').order('created_at', { ascending: false }).limit(500);
+  if ($('cloudFilter').value !== 'all') q = q.eq('status', $('cloudFilter').value);
+  const { data, error } = await q;
+  if (error) { $('cloudList').innerHTML = ''; const li = document.createElement('li'); li.className = 'bad'; li.textContent = error.message; $('cloudList').appendChild(li); return; }
+  rows = data || [];
+  $('cloudList').innerHTML = rows.length ? '' : '<li class="muted">Nothing here.</li>';
+  rows.forEach(r => {
+    const li = document.createElement('li');
+    li.innerHTML = '<b></b> @ <span></span> <small class="muted"></small><br>';
+    li.querySelector('b').textContent = r.dish.name;
+    li.querySelector('span').textContent = r.restaurant.name + (r.is_new_spot ? ' (new spot)' : '');
+    li.querySelector('small').textContent = (r.dish.flavors || []).join('+') + ' · ' + (r.player_name || 'player') + ' · ' + new Date(r.created_at).toLocaleString() + ' · ' + r.status;
+    if (admin) ['approved', 'rejected'].forEach(st => {
+      const b = document.createElement('button'); b.className = st === 'approved' ? '' : 'ghost'; b.textContent = st === 'approved' ? 'Approve → step 2' : 'Reject';
+      b.onclick = async () => {
+        const { error } = await sb.from('submissions').update({ status: st, reviewed_at: new Date().toISOString() }).eq('id', r.id);
+        if (error) return alert(error.message);
+        if (st === 'approved') addLines(line(r));
+        refresh();
+      };
+      li.appendChild(b);
+    });
+    $('cloudList').appendChild(li);
+  });
+}
+document.querySelectorAll('#cloudAuth [data-p]').forEach(b => b.onclick = async () => {
+  const r = await fetch(URL_ + '/auth/v1/settings', { headers: { apikey: KEY } }).then(x => x.json()).catch(() => ({}));
+  if (r.external && r.external[b.dataset.p] === false) return alert(b.dataset.p + ' sign-in is not switched on in Supabase yet (see README).');
+  await sb.auth.signInWithOAuth({ provider: b.dataset.p, options: { redirectTo: location.origin + location.pathname } });
+});
+$('cloudLoad').onclick = refresh; $('cloudFilter').onchange = refresh;
+$('cloudOut').onclick = async () => { await sb.auth.signOut(); refresh(); };
+$('cloudToMerge').onclick = () => { if (!rows.length) return; addLines(rows.map(line).join('\n')); $('lines').scrollIntoView({ behavior: 'smooth' }); };
+sb.auth.onAuthStateChange(() => setTimeout(refresh, 0));
+refresh();
 </script>
 </body>
 </html>

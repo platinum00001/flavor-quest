@@ -145,3 +145,22 @@ python3 tests/round2.py http://localhost:8000/ /tmp/shots/
 - **Flavor Cast avatars:** Adaeze, Raven, Marisol, Valentina and Noor (`assets/avatars/*-256.webp` / `*-512.webp`, JPG copies too).
 - **Syren Harbour** (71 Water St, Woods Hole) added as the featured story start, with 17 dishes from its menu. The five Chapter 1 orders are tagged with `hero`.
 - Tests: `python3 tests/round3.py [BASE] [SHOTS] [FACE_IMAGE]` and `tests/round2.py`.
+
+
+## Accounts and cloud save (Supabase)
+
+Guests can play with no account (progress saves in this browser). Players who sign in with Google or Facebook get their progress, dish photos and receipts saved to Supabase and synced across phones.
+
+- Supabase project: `flavor-quest` (ref `jyiswqofjzbnyxflfygz`, us-east-1). Only the public publishable key is in `js/cloud.js`; Row Level Security protects every table.
+- Schema: `supabase/migrations/`. Private Storage buckets: `food-photos`, `receipts`, `avatars` (files live under `<user id>/`).
+- Admin: set `app_metadata.role = "admin"` on your user (SQL editor: `update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}' where email = 'you@example.com';`) to review player submissions in `admin.html`.
+
+### Switch on Google and Facebook login
+Redirect (callback) URL for both providers: `https://jyiswqofjzbnyxflfygz.supabase.co/auth/v1/callback`
+
+1. Supabase dashboard > Authentication > URL Configuration: Site URL `https://platinum00001.github.io/flavor-quest/`; add the same URL (and `http://localhost:8931/flavor-quest/` for testing) under Redirect URLs.
+2. **Google**: Google Cloud Console > APIs & Services > Credentials > Create OAuth client ID (Web application). Authorized redirect URI = the callback URL above. Copy the Client ID and Secret into Supabase > Authentication > Providers > Google, toggle Enable, Save.
+3. **Facebook**: developers.facebook.com > Create App (Consumer / Facebook Login). Facebook Login > Settings > Valid OAuth Redirect URIs = the callback URL above. Copy App ID and App Secret into Supabase > Authentication > Providers > Facebook, toggle Enable, Save. Switch the app to Live mode when ready for the public.
+4. Nothing else changes in the app: the sign-in buttons detect enabled providers automatically. Until a provider is on, tapping it shows a friendly "almost ready" message and guest play continues.
+
+Tests: `python3 tests/round4.py` (guest play at 390x844, sign-in sheet, provider-not-enabled message; add `offline` as the 3rd argument to block Supabase).
