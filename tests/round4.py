@@ -33,7 +33,7 @@ async def main():
             await pg.wait_for_function('window.FQCloud && window.FQCloud.ready', timeout=15000)
             await pg.wait_for_timeout(1500)
         txt = await pg.inner_text('.onb')
-        check('Continue with Google' in txt and 'Continue with Facebook' in txt and 'Play as guest' in txt, 'welcome shows Google, Facebook and guest buttons')
+        check('Google' in txt and 'Facebook' in txt and 'Email me a sign-in link' in txt and 'Play as guest' in txt, 'welcome shows Google, Facebook and guest buttons')
         await snap(pg, ('7-offline-' if OFFLINE else '1-') + 'signin-welcome.png')
         if not OFFLINE:
             for prov, nm, shot in (('google', 'Google', '2-google-not-enabled.png'), ('facebook', 'Facebook', '3-facebook-not-enabled.png')):

@@ -38,6 +38,17 @@ function dataUrlToBlob(dataUrl) {
 }
 const extFor = t => t === 'image/png' ? 'png' : t === 'image/webp' ? 'webp' : 'jpg';
 
+function friendlyAuthError(e, verifying) {
+  const msg = String((e && e.message) || e || ''), code = (e && (e.code || '')) + '', status = e && e.status;
+  if (status === 429 || /rate.?limit|too many|security purposes|after \d+ seconds/i.test(msg + code)) return verifying ? 'Too many tries. Wait a minute and try again.' : 'We are sending a lot of sign-in emails right now. Wait a few minutes and try again, or play as a guest for now.';
+  if (/not authorized|not_authorized/i.test(msg + code)) return 'Email sign-in is not open to everyone yet. Play as a guest for now. Your progress will come with you once it opens.';
+  if (/invalid.*email|validate email|email_address_invalid/i.test(msg + code)) return 'That email address does not look right. Check it and try again.';
+  if (/expired|invalid|otp/i.test(msg + code)) return 'That code did not work or has expired. Ask for a new one.';
+  if (/signups? not allowed|signup_disabled/i.test(msg + code)) return 'New sign-ups are paused right now. Play as a guest for now.';
+  if (/fetch|network|failed to/i.test(msg)) return 'Could not reach the sign-in service. Check your connection and try again.';
+  return msg || 'Something went wrong. Try again.';
+}
+
 const FQCloud = {
   ok: true,
   client: sb,
@@ -53,6 +64,16 @@ const FQCloud = {
     if (error) return { ok: false, reason: error.message };
     location.assign(data.url);
     return { ok: true };
+  },
+  /** Passwordless email sign-in: sends a magic link (and a 6-digit code if the email template includes {{ .Token }}). */
+  async emailStart(email) {
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectUrl(), shouldCreateUser: true } });
+    return error ? { ok: false, reason: friendlyAuthError(error) } : { ok: true };
+  },
+  /** Completes sign-in from the code typed from the email (works even when the link opens in another browser). */
+  async emailVerify(email, token) {
+    const { data, error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
+    return error || !data.session ? { ok: false, reason: friendlyAuthError(error || { message: 'no session' }, true) } : { ok: true };
   },
   async signOut() { await sb.auth.signOut(); },
   meta() {
@@ -115,7 +136,7 @@ const FQCloud = {
 // Surface OAuth errors that come back in the URL (?error=...&error_description=...)
 const qs = new URLSearchParams(location.search);
 const hs = new URLSearchParams(location.hash.replace(/^#\/?[^?&=]*[?&]?/, ''));
-const urlErr = qs.get('error_description') || hs.get('error_description');
+let urlErr = qs.get('error_description') || hs.get('error_description');
 if (urlErr) {
   FQCloud.urlError = urlErr.replace(/\+/g, ' ');
   ['error', 'error_code', 'error_description'].forEach(k => qs.delete(k));
@@ -131,8 +152,11 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 try {
+  const init = await sb.auth.initialize(); // finishes the magic-link exchange when the page was opened from an email link
+  if (init && init.error && !urlErr) FQCloud.urlError = 'The sign-in link expired or was opened in a different browser than the one you asked from. Request a new link and open it in the same browser.';
   const { data } = await sb.auth.getSession();
   user = data.session ? data.session.user : null;
+  if (!user && qs.has('code')) { qs.delete('code'); history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash); }
 } catch (e) { user = null; }
 window.FQCloud = FQCloud;
 FQCloud.ready = true;

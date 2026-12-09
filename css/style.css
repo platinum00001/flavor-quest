@@ -430,3 +430,22 @@ a{color:var(--sea)}
 .account-card{margin-bottom:14px}
 .account-card .auth-buttons{margin-top:0}
 .acct-pic{width:44px;height:44px;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;background:var(--mist);font-size:22px;flex:none;border:2px solid var(--gold)}
+
+/* ---- Round 5: email sign-in (primary), Google/Facebook secondary ---- */
+.email-auth{margin-top:14px}
+.email-auth .email-input{width:100%;padding:14px;border-radius:13px;border:2px solid var(--navy);background:#fff;font-size:16px;margin-bottom:10px;outline:none;-webkit-appearance:none;appearance:none}
+.email-auth .email-input:focus{border-color:var(--sea-2)}
+.email-auth .code-input{text-align:center;letter-spacing:.35em;font-size:24px;font-weight:700}
+.email-auth h3{margin:0 0 4px}
+.email-auth .email-note{font-size:14px;color:var(--muted);margin:2px 0 10px}
+.email-auth .email-err{color:#b3261e;font-weight:700;font-size:14px;margin:0 0 10px}
+.email-auth .email-ok{color:#1b6b3a;font-weight:700;font-size:14px;margin:0 0 10px}
+.email-auth details{margin:6px 0 10px}
+.email-auth summary{font-size:14px;font-weight:700;color:var(--sea);cursor:pointer}
+.email-auth .email-links{display:flex;gap:8px;margin-top:8px}
+.email-auth .email-links .btn{flex:1}
+.auth-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.auth-row .auth-btn{font-size:14px;padding:11px 8px;box-shadow:none}
+.auth-row .auth-facebook{background:#fff;color:#1f1f1f;border:2px solid var(--line)}
+.auth-row .auth-facebook svg path{fill:#1877f2}
+.sub-label{text-align:center;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 0}

@@ -409,11 +409,13 @@
         </div>
         ${cloudUser ? `<div class="signed-in-note">✅ Signed in${cloudMeta().name ? ' as <b>' + esc(cloudMeta().name) + '</b>' : ''}. Your progress saves to your account.</div>
         <button class="btn coral block" id="onbNext">Start my quest →</button>`
-        : `${authButtonsHTML('onb')}
+        : `${emailAuthHTML('onb')}
+        <p class="sub-label">or continue with</p>
+        ${authButtonsHTML('onb')}
         <div class="or-line"><span>or</span></div>
         <button class="btn ghost block" id="onbNext">Play as guest →</button>
         <p class="footer-note">Sign in to save progress across phones. Guests save on this device, and you can sign in later to keep it.</p>`}</div>`;
-      bindAuthButtons(v);
+      bindAuthButtons(v); bindEmailAuth(v);
     } else if (onb.step === 1) {
       v.innerHTML = `<div class="onb">${steps}<h2 class="center" style="text-align:center">Pick your avatar</h2>
         ${avatarPickerHTML(onb.avatar, onb.photo)}
@@ -1019,7 +1021,7 @@
       const ctx = { get: () => av, set: id => { av = id; }, photo: () => ph, setPhoto: p => { ph = p; }, name: () => $('#stName', root).value.trim() || state.profile.name,
         rerender: () => { picker.innerHTML = avatarPickerHTML(av, ph, 'sm'); bindAvatarPicker(picker, ctx); } };
       bindAvatarPicker(picker, ctx);
-      bindAuthButtons(root);
+      bindAuthButtons(root); bindEmailAuth(root);
       if ($('#stSignOut', root)) $('#stSignOut', root).onclick = signOutFlow;
       if ($('#stSyncNow', root)) $('#stSyncNow', root).onclick = async () => { await cloudPullMerge(true); await doPush(); toast('☁️', 'Synced'); };
       $('#stSave', root).onclick = async () => {
@@ -1412,7 +1414,7 @@
   const cloudApi = () => (window.FQCloud && window.FQCloud.ok ? window.FQCloud : null);
   const cloudMeta = () => (cloudApi() && cloudUser ? cloudApi().meta() : {});
   function authButtonsHTML(prefix) {
-    return `<div class="auth-buttons">${PROVIDERS.map(p => `<button class="btn block auth-btn auth-${p.id}" data-auth="${p.id}" id="${prefix}Auth-${p.id}">${p.icon}<span>Continue with ${p.name}</span></button>`).join('')}</div>`;
+    return `<div class="auth-row">${PROVIDERS.map(p => `<button class="btn block auth-btn auth-${p.id}" data-auth="${p.id}" id="${prefix}Auth-${p.id}">${p.icon}<span>${p.name}</span></button>`).join('')}</div>`;
   }
   function bindAuthButtons(root) {
     $$('[data-auth]', root).forEach(b => b.onclick = () => startSignIn(b.dataset.auth, b));
@@ -1442,7 +1444,7 @@
         <div style="flex:1;min-width:0"><b>${esc(m.name || m.email || 'Signed in')}</b><br><small class="muted">Signed in with ${esc(pv)}${lastPushAt ? ' · synced ' + new Date(lastPushAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}</small></div></div>
         <div class="row" style="margin-top:10px;gap:8px"><button class="btn ghost small" id="stSyncNow" style="flex:1">☁️ Sync now</button><button class="btn ghost small" id="stSignOut" style="flex:1">Sign out</button></div></div>`;
     }
-    return `<div class="card flat account-card"><b>Save your quest to an account</b><p class="hint" style="margin:4px 0 10px">Sign in to keep your progress on every phone and send dish tips in one tap.</p>${authButtonsHTML('st')}</div>`;
+    return `<div class="card flat account-card"><b>Save your quest to an account</b><p class="hint" style="margin:4px 0 10px">Sign in to keep your progress on every phone and send dish tips in one tap.</p>${emailAuthHTML('st')}<p class="sub-label">or continue with</p>${authButtonsHTML('st')}</div>`;
   }
   async function signOutFlow() {
     const c = cloudApi(); if (!c) return;
@@ -1568,6 +1570,69 @@
       const el = $('#ctSent'); if (el) el.outerHTML = `<a class="btn coral block" href="${esc(mailtoFor(c))}">📧 Couldn't send. Email it instead</a>`;
     }
   }
+
+  // ---------- Email sign-in (primary): passwordless link + 6-digit code ----------
+  const EMAIL_COOLDOWN = 60;
+  // The 6-digit code box only helps once the Supabase email templates include {{ .Token }} (the defaults send a link only). Flip to true after editing the templates (see README). ?emailcode=1 previews it.
+  const SHOW_EMAIL_CODE = false || /[?&]emailcode=1/.test(location.search);
+  let emailFlow = (() => { try { return JSON.parse(sessionStorage.getItem('fq.emailFlow') || 'null') || { email: '', sentAt: 0 }; } catch (e) { return { email: '', sentAt: 0 }; } })();
+  const saveEmailFlow = () => { try { sessionStorage.setItem('fq.emailFlow', JSON.stringify(emailFlow)); } catch (e) { /* private mode */ } };
+  const validEmail = s => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
+  function emailAuthHTML(prefix) { return '<div class="email-auth" data-email-auth="' + prefix + '"></div>'; }
+  function renderEmailAuth(box, msg) {
+    const prefix = box.dataset.emailAuth, sent = emailFlow.email && emailFlow.sentAt && Date.now() - emailFlow.sentAt < 30 * 60 * 1000;
+    const note = msg ? '<p class="' + (msg.ok ? 'email-ok' : 'email-err') + '" role="alert">' + esc(msg.text) + '</p>' : '';
+    if (!sent) {
+      box.innerHTML = '<input class="email-input" type="email" id="' + prefix + 'Email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="you@example.com" value="' + esc(emailFlow.email || '') + '" aria-label="Your email address">' + note +
+        '<button class="btn coral block" id="' + prefix + 'EmailSend">✉️ Email me a sign-in link</button>' +
+        '<p class="email-note" style="text-align:center;margin:8px 0 0">No password. We email you a link that signs you in.</p>';
+      $('#' + prefix + 'EmailSend', box).onclick = () => sendEmailLink(box, $('#' + prefix + 'Email', box).value.trim());
+      $('#' + prefix + 'Email', box).onkeydown = e => { if (e.key === 'Enter') sendEmailLink(box, e.target.value.trim()); };
+      return;
+    }
+    box.innerHTML = '<h3>📬 Check your email</h3><p class="email-note">We sent a sign-in link to <b>' + esc(emailFlow.email) + '</b>. Open it in this same browser to sign in. It can take a minute. Check spam too.</p>' + note +
+      (SHOW_EMAIL_CODE ? '<details open><summary>Link opened somewhere else? Type the code instead</summary>' +
+      '<input class="email-input code-input" id="' + prefix + 'Code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456" aria-label="Code from the email" style="margin-top:8px">' +
+      '<button class="btn block" id="' + prefix + 'CodeGo">Sign in with code</button></details>'
+      : '<p class="email-note">Tip: tap the link from the same phone and browser you are playing in.</p>') +
+      '<div class="email-links"><button class="btn ghost small" id="' + prefix + 'Resend"></button><button class="btn ghost small" id="' + prefix + 'Change">Use a different email</button></div>';
+    const codeEl = $('#' + prefix + 'Code', box);
+    const go = async () => {
+      if (!codeEl) return;
+      const code = codeEl.value.replace(/\D/g, '');
+      if (code.length < 6) return renderEmailAuth(box, { text: 'Type the 6-digit code from the email.' });
+      const b = $('#' + prefix + 'CodeGo', box); b.classList.add('disabled'); b.textContent = 'Signing in…';
+      const c = cloudApi(); const res = c ? await c.emailVerify(emailFlow.email, code) : { ok: false, reason: 'Sign-in is still loading. Try again in a moment.' };
+      if (res.ok) { emailFlow = { email: '', sentAt: 0 }; saveEmailFlow(); if (box.closest('#sheet')) closeSheet(); return; }
+      renderEmailAuth(box, { text: res.reason });
+    };
+    if (codeEl) { $('#' + prefix + 'CodeGo', box).onclick = go; codeEl.onkeydown = e => { if (e.key === 'Enter') go(); }; }
+    $('#' + prefix + 'Change', box).onclick = () => { emailFlow.sentAt = 0; saveEmailFlow(); renderEmailAuth(box); };
+    const rs = $('#' + prefix + 'Resend', box);
+    const tick = () => {
+      if (!box.isConnected) return clearInterval(box._tick);
+      const left = Math.ceil((emailFlow.sentAt + EMAIL_COOLDOWN * 1000 - Date.now()) / 1000);
+      if (left > 0) { rs.classList.add('disabled'); rs.textContent = 'Resend in ' + left + 's'; } else { rs.classList.remove('disabled'); rs.textContent = 'Resend email'; }
+    };
+    clearInterval(box._tick); box._tick = setInterval(tick, 1000); tick();
+    rs.onclick = () => sendEmailLink(box, emailFlow.email, true);
+  }
+  async function sendEmailLink(box, email, resend) {
+    const prefix = box.dataset.emailAuth;
+    if (!validEmail(email)) { emailFlow.email = email; return renderEmailAuth(box, { text: 'Enter a valid email address, like you@example.com.' }); }
+    const c = cloudApi();
+    if (!c) return renderEmailAuth(box, { text: 'Sign-in is still loading. Check your connection and try again.' });
+    const btn = $('#' + prefix + (resend ? 'Resend' : 'EmailSend'), box);
+    if (btn) { btn.classList.add('disabled'); btn.textContent = 'Sending…'; }
+    if (state.profile) save(true); // keep the guest save; it moves to the account after sign-in
+    const res = await c.emailStart(email);
+    emailFlow.email = email;
+    if (!res.ok) { if (!resend) emailFlow.sentAt = 0; saveEmailFlow(); return renderEmailAuth(box, { text: res.reason }); }
+    emailFlow.sentAt = Date.now(); saveEmailFlow();
+    renderEmailAuth(box, { ok: true, text: resend ? 'Sent again.' : 'Sent!' });
+  }
+  function bindEmailAuth(root) { $$('[data-email-auth]', root).forEach(b => renderEmailAuth(b)); }
+
   function onCloudUser(u, event) {
     const was = cloudUser ? cloudUser.id : null;
     cloudUser = u || null;
@@ -1581,7 +1646,7 @@
   function initCloud() {
     const c = cloudApi(); if (!c || initCloud.done) return;
     initCloud.done = true;
-    if (c.urlError) toast('⚠️', 'Sign-in failed: ' + esc(c.urlError));
+    if (c.urlError) toast('⚠️', /link|code/i.test(c.urlError) ? c.urlError : 'Sign-in failed: ' + esc(c.urlError));
     c.onChange(onCloudUser);
     if (c.user) onCloudUser(c.user, 'INITIAL');
     else if (!state.profile) render();

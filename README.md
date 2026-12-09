@@ -164,3 +164,13 @@ Redirect (callback) URL for both providers: `https://jyiswqofjzbnyxflfygz.supaba
 4. Nothing else changes in the app: the sign-in buttons detect enabled providers automatically. Until a provider is on, tapping it shows a friendly "almost ready" message and guest play continues.
 
 Tests: `python3 tests/round4.py` (guest play at 390x844, sign-in sheet, provider-not-enabled message; add `offline` as the 3rd argument to block Supabase).
+
+
+### Email sign-in (works today, no Google or Facebook console needed)
+The welcome screen and Settings lead with **Email me a sign-in link**: passwordless, using `signInWithOtp` (PKCE) with `emailRedirectTo` set to the live site. Google and Facebook are secondary buttons and show an "almost ready" message until they are switched on. Guest play is unchanged. After sign-in the guest save, progress, photos, receipts and tips follow the same sync path as OAuth.
+
+Things to know:
+- **Rate limit:** Supabase's built-in email sender is for testing. It has a very low hourly cap on auth emails (a few per hour for the whole project). The app shows a friendly message when it is hit. **Before a big launch add a custom SMTP sender** (for example Resend: Supabase dashboard > Authentication > Emails > SMTP Settings), then raise the email rate limit under Authentication > Rate Limits.
+- **No code in the default emails:** the default "Confirm signup" (sent to brand-new players) and "Magic Link" templates contain only a link, not {{ .Token }}. The app already supports typing the 6-digit code (`verifyOtp`, useful when the link opens in a different browser). To turn it on: Supabase dashboard > Authentication > Email Templates, add the line `<p>Or enter this code: <b>{{ .Token }}</b></p>` to both the **Confirm signup** and **Magic Link** templates, then set `SHOW_EMAIL_CODE = true` in `js/app.js` (preview now with `?emailcode=1`). Optionally change the Confirm signup subject to "Your Flavor Quest sign-in link".
+- **Same browser:** PKCE links only complete in the browser that asked for them. Until the code is switched on, the app tells players to open the link in the same browser.
+- Real end-to-end check: `python3 tests/email_e2e_send.py <email>` then `python3 tests/email_e2e_finish.py <link from the email>`. UI states with mocked Supabase: `python3 tests/round5.py`.
