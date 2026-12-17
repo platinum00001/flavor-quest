@@ -21,6 +21,8 @@ async def main():
         cons, writes = [], []
         pg.on('console', lambda m: cons.append(m.text) if m.type == 'error' else None)
         pg.on('pageerror', lambda e: cons.append('PAGEERROR ' + str(e)))
+        bad = []
+        pg.on('response', lambda r: bad.append((r.status, r.url)) if r.status >= 400 else None)
         pg.on('request', lambda r: writes.append(r.url) if r.method in ('POST', 'PUT', 'PATCH') and 'localhost' not in r.url and 'overpass' not in r.url else None)
 
         async def overflow(where):
@@ -218,7 +220,11 @@ async def main():
         check(not writes, f'guest made no cloud writes {writes}')
         real = [c for c in cons if 'Failed to load resource' not in c]
         check(not real, 'no console errors / page errors: ' + '; '.join(cons))
-        check(len(cons) == 0, f'zero console messages of type error at all ({len(cons)})')
+        third = [x for x in bad if 'overpass' in x[1]]
+        ours = [x for x in bad if 'overpass' not in x[1]]
+        if third: print('NOTE third-party OpenStreetMap (Overpass) server errors, not ours:', third)
+        check(not ours, f'no failed requests to our site or Supabase {ours}')
+        check(len(cons) - len(third) == 0, f'zero console errors from Flavor Quest ({len(cons)} total, {len(third)} from Overpass)')
         await b.close()
     print('ERRORS:', errors) if errors else print('ALL PASS')
     sys.exit(1 if errors else 0)
