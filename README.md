@@ -174,3 +174,28 @@ Things to know:
 - **No code in the default emails:** the default "Confirm signup" (sent to brand-new players) and "Magic Link" templates contain only a link, not {{ .Token }}. The app already supports typing the 6-digit code (`verifyOtp`, useful when the link opens in a different browser). To turn it on: Supabase dashboard > Authentication > Email Templates, add the line `<p>Or enter this code: <b>{{ .Token }}</b></p>` to both the **Confirm signup** and **Magic Link** templates, then set `SHOW_EMAIL_CODE = true` in `js/app.js` (preview now with `?emailcode=1`). Optionally change the Confirm signup subject to "Your Flavor Quest sign-in link".
 - **Same browser:** PKCE links only complete in the browser that asked for them. Until the code is switched on, the app tells players to open the link in the same browser.
 - Real end-to-end check: `python3 tests/email_e2e_send.py <email>` then `python3 tests/email_e2e_finish.py <link from the email>`. UI states with mocked Supabase: `python3 tests/round5.py`.
+
+
+## Round 6 (Dec 17, 2026): Tier-Up
+
+All of this lives in `js/tierup.js` (plus the Round 6 block at the end of `css/style.css`). Its progress is stored in `state.tier` inside the normal save, so guest localStorage and the Supabase `progress` row both carry it. There is no schema change. Bonus XP is a ledger of one-time ids, so two devices merge by union.
+
+- **Bottom nav:** Map · Quests · ＋Log · Flavors · Passport, with an active pill and safe-area padding. The Journal opens from the Passport.
+- **Header:** a streak flame (🔥 days in a row with any activity) and a sound toggle (🔊/🔇, remembered on the device).
+- **Quests tab:**
+  - Rank card (Deckhand → Bosun → First Mate → Captain → Harbour Admiral, by level).
+  - 3 daily quests, seeded by date: one eating quest, one Texture Rush quest and one explore quest. A chest gives +50 XP when all 3 are claimed.
+  - Chapter 1 card and the audio player. The player uses only `audio/chapter-1-syren-harbour.mp3` and `audio/chapter-1-syren-harbour-spicy.mp3`.
+  - Texture Rush and 5 heroine quest cards. Each heroine has 3 bond stages with XP rewards.
+- **Chapter 1 interactive story:** a tap-through visual-novel scene with heroine portraits and each heroine's order. The player picks who they're having first. Finishing it gives +100 XP once.
+- **Texture Rush:** a 30-second mini-game that uses real dish textures from `data/restaurants.json`.
+  - Combos raise the multiplier: every 3 in a row adds one, up to x5.
+  - A miss costs 2 seconds.
+  - XP is awarded for the first 3 rounds each day.
+- **Flavor Constellation (Flavors tab):** an SVG map of all 31 nodes and 75 unlock paths.
+  - Open paths animate and completed paths glow.
+  - Tap a node to inspect it. The classic node list stays below.
+- **Passport:** every logged dish becomes a stamp with a rarity: Common to Legendary, decided by flavor count, receipt and textures. There is also a harbour stamp grid of the restaurants visited.
+- **Near me:** a Syren Harbour spotlight, quick area chips and flavor chips. The chips stay in sync with the dropdowns.
+- **Juice:** synthesized Web Audio sound effects (no files, and nothing plays before the first tap), particle bursts, and celebration modals. Modals appear for node completion, rank and level ups, heroine bonds and the daily chest.
+- **Tests:** `python3 tests/round6.py` at 390x844. It saves screenshots to `/workspace/flavor-quest-shots/round6/`.

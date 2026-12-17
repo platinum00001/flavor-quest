@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Flavor Quest – Cape Cod</title>
-<meta name="description" content="Eat your way across Cape Cod. Unlock the flavor tree, discover textures, earn badges and rewards.">
+<meta name="description" content="Eat your way across Cape Cod. Light up the Flavor Constellation, play Chapter 1 at Syren Harbour, win daily quests and collect passport stamps.">
 <meta name="theme-color" content="#141825">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=5">
+<link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body>
 <div id="app">
@@ -35,12 +35,12 @@
 
   <main id="view" class="view"></main>
 
-  <nav class="bottomnav" id="bottomnav" hidden>
+  <nav class="bottomnav" id="bottomnav" aria-label="Main" hidden>
     <button data-tab="home"><span class="ni">🗺️</span><span>Map</span></button>
-    <button data-tab="tree"><span class="ni">🌳</span><span>Tree</span></button>
-    <button data-tab="log" class="log-btn"><span class="ni plus">＋</span><span>Log</span></button>
-    <button data-tab="journal"><span class="ni">📔</span><span>Journal</span></button>
-    <button data-tab="rewards"><span class="ni">🏆</span><span>Rewards</span></button>
+    <button data-tab="quest"><span class="ni">🎯</span><span>Quests</span></button>
+    <button data-tab="log" class="log-btn" aria-label="Log a dish"><span class="ni plus">＋</span><span>Log</span></button>
+    <button data-tab="tree"><span class="ni">✨</span><span>Flavors</span></button>
+    <button data-tab="rewards"><span class="ni">🛂</span><span>Passport</span></button>
   </nav>
 </div>
 
@@ -54,8 +54,9 @@
 <div id="confetti" class="confetti" aria-hidden="true"></div>
 
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm">
-<script src="js/avatar-studio.js?v=5"></script>
-<script src="js/app.js?v=5"></script>
-<script type="module" src="js/cloud.js?v=5"></script>
+<script src="js/avatar-studio.js?v=6"></script>
+<script src="js/tierup.js?v=6"></script>
+<script src="js/app.js?v=6"></script>
+<script type="module" src="js/cloud.js?v=6"></script>
 </body>
 </html>

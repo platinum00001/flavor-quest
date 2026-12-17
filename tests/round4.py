@@ -60,7 +60,7 @@ async def main():
         check(n == 1, 'guest can log a dish (saved locally)')
         await snap(pg, ('9-offline-' if OFFLINE else '5-') + 'guest-dish-logged.png')
         await pg.evaluate('document.getElementById("sheetClose") && document.getElementById("sheetClose").click()')
-        for tab in ('tree', 'journal', 'rewards', 'home'):
+        for tab in ('tree', 'quest', 'rewards', 'home'):
             await pg.click(f'.bottomnav [data-tab={tab}]'); await pg.wait_for_timeout(300)
         # settings account card
         await pg.click('#meBtn'); await pg.wait_for_selector('#stAuth-google')

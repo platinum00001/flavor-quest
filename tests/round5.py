@@ -88,7 +88,7 @@ async def main():
         await pg.set_input_files('#lgPhoto', DISH); await pg.wait_for_selector('.photo-slot img')
         await pg.click('#lgSave'); await pg.wait_for_selector('#sheet:not([hidden]) .celebrate'); await snap(pg, '7-guest-dish-logged.png')
         await pg.evaluate('document.getElementById("sheetClose").click()')
-        for tab in ('tree', 'journal', 'rewards', 'home'):
+        for tab in ('tree', 'quest', 'rewards', 'home'):
             await pg.click(f'.bottomnav [data-tab={tab}]'); await pg.wait_for_timeout(250)
         await pg.click('#meBtn'); await pg.wait_for_selector('#stEmailSend')
         check('Save your quest to an account' in await pg.inner_text('#sheet') and await pg.query_selector('#stAuth-google') is not None, 'settings account card has email + Google/Facebook')

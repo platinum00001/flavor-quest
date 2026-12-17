@@ -216,6 +216,7 @@
     });
     (state.checkins || []).forEach(c => { xp += CONFIG.XP.checkin; award('first-checkin', c.ts); });
 
+    xp += window.FQTier ? window.FQTier.bonusXp(state) : 0;   // Round 6: quests, story, mini-games
     const lvl = levelFor(xp);
     return { xp, completed, prog, badges, texFound, texNodes, bonus, towns, counted, isUnlocked, level: lvl };
   }
@@ -332,7 +333,9 @@
     $('#xpFill').style.width = L.pct + '%';
     $('#xpText').textContent = `${derived.xp} XP · ${L.hi - derived.xp} to Lv ${L.n + 1}`;
     const tab = currentTab();
-    $$('.bottomnav button').forEach(b => b.classList.toggle('active', b.dataset.tab === (tab === 'nearby' ? 'home' : tab)));
+    const navTab = tab === 'nearby' ? 'home' : tab === 'journal' ? 'rewards' : tab;
+    $$('.bottomnav button').forEach(b => { b.classList.toggle('active', b.dataset.tab === navTab); b.setAttribute('aria-current', b.dataset.tab === navTab ? 'page' : 'false'); });
+    if (window.FQTier) window.FQTier.chrome();
   }
   const currentTab = () => (location.hash.replace(/^#\/?/, '').split('?')[0] || 'home');
   let ignoreHash = false;
@@ -351,8 +354,10 @@
     v.classList.toggle('noanim', tab === lastTab);
     const sameTab = tab === lastTab, y = window.scrollY;
     lastTab = tab;
-    const views = { home: renderHome, tree: renderTree, log: renderLog, journal: renderJournal, rewards: renderRewards, nearby: renderNearby };
+    const views = { home: renderHome, tree: renderTree, log: renderLog, journal: renderJournal, rewards: renderRewards, nearby: renderNearby,
+      quest: x => window.FQTier ? window.FQTier.renderQuest(x) : renderHome(x) };
     (views[tab] || renderHome)(v);
+    if (window.FQTier) window.FQTier.afterRender(views[tab] ? tab : 'home', v);
     window.scrollTo(0, sameTab && tab === 'nearby' ? y : 0);
   }
 
@@ -658,6 +663,7 @@
       save();
       render();
       toast('📍', `Checked in at ${esc(r.name)}! +${CONFIG.XP.checkin} XP`, 'gold');
+      if (window.FQTier) window.FQTier.onActivity('checkin');
       announceNewBadges(before, derived);
     }
     openRestaurant(rid);
@@ -917,6 +923,7 @@
       });
     if (newBonus.length) confetti(220);
     else if (newNodes.length) confetti(120);
+    if (window.FQTier) window.FQTier.onDish(dish, before, after, { newNodes, newBonus, newBadges, newlyUnlocked });
   }
 
   // ---------- Journal ----------
@@ -1383,6 +1390,9 @@
         <button class="btn small coral" id="nbGeo">📍 ${here && here.source === 'gps' ? 'Update' : 'Use my location'}</button></div>
         <label class="field" style="margin:12px 0 0"><span>…or pick an area</span><select id="nbArea"><option value="">Choose an area…</option>${AREAS.map(a => `<option value="${a.id}" ${here && here.source === a.id ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}</select></label>
       </div>
+      ${(() => { const sh = allRestaurants().find(r => r.storyStart); return sh ? `<button class="spotlight" data-rest="${esc(sh.id)}"><span class="sp-k">Chapter 1 starts here</span><b>⚓ ${esc(sh.name)}</b><small>${esc(sh.address || '')}${here && sh.lat ? ' · ' + fmtDist(distKm(here, sh)) : ''}</small><span class="sp-cast">${HEROINES.map(h => avatarHTML(h.id, 'xs')).join('')}</span></button>` : ''; })()}
+      <div class="chipbar" role="group" aria-label="Quick areas">${AREAS.map(a => `<button class="qchip ${here && here.source === a.id ? 'on' : ''}" data-area="${a.id}">${esc(a.label.split(' (')[0].split(' / ')[0])}</button>`).join('')}</div>
+      <div class="chipbar" role="group" aria-label="Quick flavor filter">${FLAVORS.map(f => `<button class="qchip flav ${sel.includes(f.id) ? 'on' : ''}" data-qf="${f.id}" style="--fc:${f.color};--fi:${f.ink}" aria-pressed="${sel.includes(f.id)}">${f.icon} ${f.name}</button>`).join('')}</div>
       <div class="card">
         <h3>Filter by flavor combo</h3>
         <p class="hint" style="margin-top:-4px">Pick 1–4 flavors to see which nearby places have dishes that match.</p>
@@ -1395,6 +1405,13 @@
     $('#nbGeo').onclick = askLocation;
     $('#nbArea').onchange = e => { const a = AREAS.find(x => x.id === e.target.value); if (!a) return; here = { lat: a.lat, lng: a.lng, label: a.label, source: a.id }; render(); loadOsmSpots(); };
     const onF = () => { nearbyFilter = FIDS.filter(f => readSelects(v, 'nbF', 4).includes(f)); render(); };
+    $$('[data-area]', v).forEach(b => b.onclick = () => { const a = AREAS.find(x => x.id === b.dataset.area); if (!a) return; here = { lat: a.lat, lng: a.lng, label: a.label, source: a.id }; render(); loadOsmSpots(); });
+    $$('[data-qf]', v).forEach(b => b.onclick = () => {
+      const f = b.dataset.qf, cur = nearbyFilter.slice();
+      const next = cur.includes(f) ? cur.filter(x => x !== f) : cur.length < 4 ? cur.concat(f) : cur;
+      if (next.length === cur.length && !cur.includes(f)) toast('👅', 'Pick up to 4 flavors');
+      nearbyFilter = FIDS.filter(x => next.includes(x)); render();
+    });
     for (let i = 0; i < 4; i++) $('#nbF' + i).onchange = onF;
     $('#nbMatch').onchange = e => { nearbyMatch = e.target.value; render(); };
     if ($('#nbClear')) $('#nbClear').onclick = () => { nearbyFilter = []; render(); };
@@ -1484,6 +1501,7 @@
     out.checkins = [...ck.values()];
     out.profile = newer.profile || older.profile || null;
     if (out.profile && older.profile && older.profile.photo && !(out.profile.photo || {}).orig && out.profile.photo && older.profile.photo.badge === out.profile.photo.badge) out.profile.photo.orig = older.profile.photo.orig;
+    if (window.FQTier) out.tier = window.FQTier.merge(local.tier, remote.tier);
     out.created = Math.min(local.created || Date.now(), remote.created || Date.now());
     out.updatedAt = Math.max(local.updatedAt || 0, remote.updatedAt || 0);
     return out;
@@ -1686,5 +1704,13 @@
   }
   // Expose a tiny API for debugging/tests
   window.FlavorQuest = { CONFIG, NODES, get state() { return state; }, get cloudUser() { return cloudUser; }, mergeSaves, cloudCopy, derive, suggestFor, restaurants: () => mergedRestaurants };
+  // Round 6: hand the Tier-Up layer (js/tierup.js) what it needs
+  if (window.FQTier) window.FQTier.init({
+    CONFIG, FLAVORS, F, FIDS, TEXTURES, T, NODES, NODE, HEROINES, LEVEL_NAMES, LEVEL_SINGULAR,
+    get state() { return state; }, get derived() { return derived || (derived = derive()); }, derive,
+    save, render, go, setTab, toast, confetti, openSheet, closeSheet, esc, today, avatarHTML, fcss,
+    nodeName, nodeShort, nodeState, keyOf, subKeys, superKeys, nextGoal, levelFor,
+    openNode, openDish, openRestaurant, allRestaurants, bindCommon, cuisineIcon, currentTab
+  });
   boot();
 })();
