@@ -267,6 +267,10 @@
     classic: { src: 'audio/chapter-1-syren-harbour.mp3', label: 'Classic', dur: 185 },
     spicy: { src: 'audio/chapter-1-syren-harbour-spicy.mp3', label: 'After Dark · PG-13', dur: 183 }
   };
+  // The Chapter 1 MP3s stay out of the public repo (audio/ is in .git/info/exclude) until Cape approves them.
+  // To publish: set AUDIO_PUBLISHED = true and git add -f audio/chapter-1-syren-harbour*.mp3. Local test servers always play them.
+  const AUDIO_PUBLISHED = false;
+  const AUDIO_ON = AUDIO_PUBLISHED || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const player = { el: null, ver: (() => { try { return localStorage.getItem('fq.ch1ver') || 'classic'; } catch (e) { return 'classic'; } })(), counted: false };
   function audioEl() {
     if (!player.el) {
@@ -280,6 +284,8 @@
   }
   function audioCardHTML() {
     const v = player.ver;
+    if (!AUDIO_ON) return '<div class="card audio-card soon" id="ch1Player"><div class="ac-head"><img src="assets/avatars/lineup-1200.webp" alt="" class="ac-art" loading="lazy"><div class="ac-meta"><small class="ac-kick">🎧 Chapter 1 · Audio drama</small><b>By the Harbor</b><small class="ac-status">Coming soon. Play the story above to read it now.</small></div></div>'
+      + '<div class="ac-ctrl"><button class="ac-play" id="acPlay" aria-label="Chapter 1 audio coming soon"><span>▶</span></button></div><div class="spread ac-times"><small>Narrated, with a voice for each heroine</small><span class="pill gold">Coming soon</span></div></div>';
     return `<div class="card audio-card" id="ch1Player">
       <div class="ac-head"><img src="assets/avatars/lineup-1200.webp" alt="" class="ac-art" loading="lazy"><div class="ac-meta"><small class="ac-kick">🎧 Chapter 1 · Audio drama</small><b>By the Harbor</b><small class="ac-status">Syren Harbour, 71 Water St, Woods Hole</small></div></div>
       <div class="seg" role="tablist" aria-label="Version">${Object.entries(AUDIO).map(([k, o]) => `<button role="tab" data-ver="${k}" class="${k === v ? 'on' : ''}" aria-selected="${k === v}">${o.label}</button>`).join('')}</div>
@@ -290,6 +296,7 @@
   }
   function bindPlayer(root) {
     const card = $('#ch1Player', root); if (!card) return;
+    if (!AUDIO_ON) { $('#acPlay', card).onclick = () => { sfx('tap'); A.toast('🎧', 'The Chapter 1 audio drama is coming soon. Tap <b>Play the story</b> to read it now.'); }; return; }
     $$('[data-ver]', card).forEach(b => b.onclick = () => {
       if (b.dataset.ver === player.ver) return;
       sfx('tap');
@@ -309,7 +316,7 @@
     syncPlayer();
   }
   function syncPlayer() {
-    const card = $('#ch1Player'); if (!card) return;
+    const card = $('#ch1Player'); if (!card || !AUDIO_ON) return;
     const a = player.el, dur = (a && isFinite(a.duration) && a.duration) || AUDIO[player.ver].dur, cur = a ? a.currentTime || 0 : 0;
     const playing = a && !a.paused && !a.ended;
     const pb = $('#acPlay', card); pb.classList.toggle('playing', !!playing); pb.innerHTML = playing ? '<span>❚❚</span>' : '<span>▶</span>'; pb.setAttribute('aria-label', playing ? 'Pause Chapter 1' : 'Play Chapter 1');
@@ -789,6 +796,6 @@
     init(api) { A = api; },
     bonusXp, merge, renderQuest, afterRender, chrome, onDish, onActivity,
     openStory, openRush, sfx, burst, celebrate, streak, dailyQuests, rarityOf,
-    get muted() { return SFX.muted; }, setMuted, positions
+    get muted() { return SFX.muted; }, setMuted, positions, audioOn: AUDIO_ON
   };
 })();
